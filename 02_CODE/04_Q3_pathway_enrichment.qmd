@@ -141,7 +141,7 @@ All the choices are gathered in one place, so the analysis can be re-run with ot
 
 ```{r parameters}
 # Inputs
-de_path    <- "../03_RESULTS/Q2/de_results_all.csv"
+de_path    <- "../01_DATA/processed/de_results_all.csv"
 geneset_dir <- "../01_DATA/genesets"   # one CSV per collection (gs_name, gene_symbol), see its README.md
 
 # Outputs
