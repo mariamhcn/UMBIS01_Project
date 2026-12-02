@@ -1,9 +1,11 @@
 # Système / R
 .DS_Store
 .Rhistory
+.RData
+.Ruserdata
 .Rproj.user/
 
-# Données (recréées par le code)
+# Données recréées par le code
 01_DATA/raw/
 01_DATA/processed/*.rds
 
@@ -12,5 +14,10 @@
 *_files/
 *.rmarkdown
 
-# Trop gros pour GitHub (>100 Mo), recréé par le notebook Q3
+# Résultats générés
+/de_results_all.csv
+**/de_results_all.csv
 03_RESULTS/Q3_enrichment/gsea_all.csv
+
+# Fichier pseudobulk recréé par le code
+/03_RESULTS/pseudobulk/pseudobulk_HBCC_224donors.rds
