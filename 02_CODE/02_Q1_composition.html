@@ -2226,8 +2226,6 @@ vertical-align: -.125em;
   <li><a href="#step-3-does-the-result-hold-sensitivity-analyses" id="toc-step-3-does-the-result-hold-sensitivity-analyses" class="nav-link" data-scroll-target="#step-3-does-the-result-hold-sensitivity-analyses">Step 3 – Does the result hold? (sensitivity analyses)</a></li>
   </ul></li>
   <li><a href="#conclusion" id="toc-conclusion" class="nav-link" data-scroll-target="#conclusion">Conclusion</a></li>
-  <li><a href="#limits" id="toc-limits" class="nav-link" data-scroll-target="#limits">Limits</a></li>
-  <li><a href="#list-of-figures" id="toc-list-of-figures" class="nav-link" data-scroll-target="#list-of-figures">List of figures</a></li>
   <li><a href="#references" id="toc-references" class="nav-link" data-scroll-target="#references">References</a></li>
   <li><a href="#session-info" id="toc-session-info" class="nav-link" data-scroll-target="#session-info">Session info</a></li>
   </ul>
@@ -2279,7 +2277,7 @@ vertical-align: -.125em;
 <li>a <strong>“How to read”</strong> box, to understand the figure without knowing the method;</li>
 <li>an <strong>“Interpretation”</strong> box with the HBCC results.</li>
 </ul>
-<p>The donors and the numbers of nuclei come from the preprocessing (notebook <code>01_preprocessing.qmd</code>). The composition test runs in this notebook (a few seconds); the test function is in <code>scripts/utils_composition.R</code>. Figures are saved as <code>.png</code> (300 dpi) in <code>04_FIGURES/Q1_composition/</code>. References are numbered in square brackets and listed at the end.</p>
+<p>The donors and the numbers of nuclei come from the preprocessing (notebook <code>01_preprocessing.qmd</code>). The composition test runs in this notebook (a few seconds); the test function is in <code>scripts/utils_composition.R</code>. Figures are saved as <code>.png</code> in <code>04_FIGURES/Q1_composition/</code>.</p>
 </div>
 </div>
 <section id="overview" class="level1">
@@ -3005,70 +3003,7 @@ Figure 5
 </tbody>
 </table>
 <p><strong>Answer to Q1.</strong> Cell-type composition changes very little in SCZ and BD. The only robust change is a lower proportion of microglia, shared by the two disorders (FDR 0.02 in SCZ, 0.037 in BD) and still present in donors of African ancestry only. Oligodendrocytes are less abundant in BD, but this result is exposed to dissection and ancestry. No cell type differs between SCZ and BD. Q2 to Q5 therefore analyse all the subclasses with enough donors, not only those that change in number: a cell type can change its expression without changing in proportion.</p>
-<p><strong>In one sentence:</strong> in the HBCC cohort, the only robust change in cell-type composition is a lower proportion of microglia, shared by schizophrenia and bipolar disorder and clearer in schizophrenia, where it persists after stratification on ancestry.</p>
 <p><strong>Is the hypothesis supported?</strong> No. The increase of deep-layer (L5-6) excitatory neurons reported in the full PsychAD atlas [1] is not found in HBCC. The atlas pooled SCZ and BD, and several cohorts with far more donors; we analyse each disorder separately, in one cohort.</p>
-<p><strong>Our results in the light of the literature.</strong> The largest single-nucleus study of SCZ found no change in the proportion of any cell type in the prefrontal cortex [6], in line with the small changes we find. Histological studies of SCZ found no lower microglial density, but a loss of mature microglial markers [7]. Our lower proportion of microglial nuclei could therefore reflect a change of microglial state rather than a loss of cells, but we did not test this. In BD, fewer oligodendrocyte-lineage cells have been reported in the frontal cortex, but not in SCZ [8], which agrees with the change we see in BD only.</p>
-<p><strong>Links with the other questions.</strong></p>
-<ul>
-<li><strong>Q2 (genes)</strong>: the cell types with the most genes changed in both disorders, upper-layer excitatory neurons and astrocytes, do not change in number.</li>
-<li><strong>Q3 (functions)</strong>: microglia are fewer in both disorders, and their remaining cells share inflammatory pathways in SCZ and BD.</li>
-<li><strong>Q5 (ageing)</strong>: microglia look older in SCZ, and oligodendrocytes in both disorders; most of the older-looking cell types do not change in number.</li>
-</ul>
-</section>
-<section id="limits" class="level1">
-<h1>Limits</h1>
-<ul>
-<li><strong>Ancestry confounded with diagnosis</strong>: adjusted for and stratified, but it cannot be removed.</li>
-<li><strong>Dissection</strong>: the share of oligodendrocytes depends on the white matter dissected; deep layers are missing in some donors.</li>
-<li><strong>Power</strong>: 49 SCZ and 54 BD donors; a non-significant result is not evidence of no effect.</li>
-<li><strong>No post-mortem interval and no information on treatments</strong>: covariates limited to age, sex and ancestry.</li>
-<li><strong>Donors with few nuclei</strong>: 12 donors with fewer than 1,000 nuclei (minimum 61); variant B.</li>
-<li><strong>Observational post-mortem study</strong>: we report associations, never causes.</li>
-</ul>
-</section>
-<section id="list-of-figures" class="level1">
-<h1>List of figures</h1>
-<table class="caption-top table">
-<thead>
-<tr class="header">
-<th>Figure</th>
-<th>File</th>
-<th>What it shows</th>
-</tr>
-</thead>
-<tbody>
-<tr class="odd">
-<td>Q1-F01</td>
-<td><code>Q1_F01_mean_composition</code></td>
-<td>mean composition per group</td>
-</tr>
-<tr class="even">
-<td>Q1-F02</td>
-<td><code>Q1_F02_proportions_per_donor</code></td>
-<td>proportions per donor</td>
-</tr>
-<tr class="odd">
-<td>Q1-F03</td>
-<td><code>Q1_F03_propeller_t</code></td>
-<td>propeller results</td>
-</tr>
-<tr class="even">
-<td>Q1-F04</td>
-<td><code>Q1_F04_sensitivity</code></td>
-<td>sensitivity analyses</td>
-</tr>
-</tbody>
-</table>
-<div class="cell">
-<details open class="code-fold">
-<summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sort</span>(<span class="fu">list.files</span>(fig_dir, <span class="at">pattern =</span> <span class="st">&quot;</span><span class="sc">\\</span><span class="st">.png$&quot;</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</details>
-<div class="cell-output cell-output-stdout">
-<pre><code>[1] &quot;Q1_F01_mean_composition.png&quot;      &quot;Q1_F02_proportions_per_donor.png&quot;
-[3] &quot;Q1_F03_propeller_t.png&quot;           &quot;Q1_F04_sensitivity.png&quot;          </code></pre>
-</div>
-</div>
 </section>
 <section id="references" class="level1">
 <h1>References</h1>
@@ -3078,9 +3013,6 @@ Figure 5
 <li>Phipson B. et al. (2022). propeller: testing for differences in cell type proportions in single cell data. <em>Bioinformatics</em>, 38, 4720-4726.</li>
 <li>Ritchie M. E. et al. (2015). limma powers differential expression analyses for RNA-sequencing and microarray studies. <em>Nucleic Acids Research</em>, 43, e47.</li>
 <li>Benjamini Y. and Hochberg Y. (1995). Controlling the false discovery rate: a practical and powerful approach to multiple testing. <em>Journal of the Royal Statistical Society B</em>, 57, 289-300.</li>
-<li>Ruzicka W. B. et al. (2024). Single-cell multi-cohort dissection of the schizophrenia transcriptome. <em>Science</em>, 384, eadg5136.</li>
-<li>Snijders G. J. L. J. et al. (2021). A loss of mature microglial markers without immune activation in schizophrenia. <em>Glia</em>, 69, 1251–1267.</li>
-<li>Hayashi Y. et al. (2012). Neuropathological similarities and differences between schizophrenia and bipolar disorder: a flow cytometric postmortem brain study. <em>PLoS ONE</em>, 7, e33019.</li>
 </ol>
 </section>
 <section id="session-info" class="level1">
@@ -3088,7 +3020,7 @@ Figure 5
 <div class="cell">
 <details open class="code-fold">
 <summary>Code</summary>
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sessionInfo</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="fu">sessionInfo</span>()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 <div class="cell-output cell-output-stdout">
 <pre><code>R version 4.6.1 (2026-06-24)

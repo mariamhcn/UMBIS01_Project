@@ -26,8 +26,7 @@ Each step starts with a short explanation of **what we do and why**, then the co
 - an **"Interpretation"** box with the HBCC results.
 
 The donors and the numbers of nuclei come from the preprocessing (notebook `01_preprocessing.qmd`). The composition
-test runs in this notebook (a few seconds); the test function is in `scripts/utils_composition.R`. Figures are saved as `.png`
-(300 dpi) in `04_FIGURES/Q1_composition/`. References are numbered in square brackets and listed at the end.
+test runs in this notebook (a few seconds); the test function is in `scripts/utils_composition.R`. Figures are saved as `.png` in `04_FIGURES/Q1_composition/`.
 :::
 
 # Overview
@@ -419,54 +418,9 @@ ancestry only. Oligodendrocytes are less abundant in BD, but this result is expo
 type differs between SCZ and BD. Q2 to Q5 therefore analyse all the subclasses with enough donors, not only those that
 change in number: a cell type can change its expression without changing in proportion.
 
-**In one sentence:** in the HBCC cohort, the only robust change in cell-type composition is a lower proportion of
-microglia, shared by schizophrenia and bipolar disorder and clearer in schizophrenia, where it persists after
-stratification on ancestry.
-
 **Is the hypothesis supported?** No. The increase of deep-layer (L5-6) excitatory neurons reported in the full PsychAD
 atlas [1] is not found in HBCC. The atlas pooled SCZ and BD, and several cohorts with far more donors; we analyse each
 disorder separately, in one cohort.
-
-**Our results in the light of the literature.** The largest single-nucleus study of SCZ found no change in the
-proportion of any cell type in the prefrontal cortex [6], in line with the small changes we find. Histological studies
-of SCZ found no lower microglial density, but a loss of mature microglial markers [7]. Our lower proportion of
-microglial nuclei could therefore reflect a change of microglial state rather than a loss of cells, but we did not test
-this. In BD, fewer oligodendrocyte-lineage cells have been reported in the frontal cortex, but not in SCZ [8], which
-agrees with the change we see in BD only.
-
-**Links with the other questions.**
-
-- **Q2 (genes)**: the cell types with the most genes changed in both disorders, upper-layer excitatory neurons and
-  astrocytes, do not change in number.
-- **Q3 (functions)**: microglia are fewer in both disorders, and their remaining cells share inflammatory pathways in
-  SCZ and BD.
-- **Q5 (ageing)**: microglia look older in SCZ, and oligodendrocytes in both disorders; most of the older-looking cell
-  types do not change in number.
-
-# Limits
-
-- **Ancestry confounded with diagnosis**: adjusted for and stratified, but it cannot be removed.
-- **Dissection**: the share of oligodendrocytes depends on the white matter dissected; deep layers are missing in
-  some donors.
-- **Power**: `r sum(donor_info$group == "SCZ")` SCZ and `r sum(donor_info$group == "BD")` BD donors; a
-  non-significant result is not evidence of no effect.
-- **No post-mortem interval and no information on treatments**: covariates limited to age, sex and ancestry.
-- **Donors with few nuclei**: `r sum(rowSums(counts) < 1000)` donors with fewer than 1,000 nuclei (minimum
-  `r min(rowSums(counts))`); variant B.
-- **Observational post-mortem study**: we report associations, never causes.
-
-# List of figures
-
-| Figure | File | What it shows |
-|--------|------|---------------|
-| Q1-F01 | `Q1_F01_mean_composition` | mean composition per group |
-| Q1-F02 | `Q1_F02_proportions_per_donor` | proportions per donor |
-| Q1-F03 | `Q1_F03_propeller_t` | propeller results |
-| Q1-F04 | `Q1_F04_sensitivity` | sensitivity analyses |
-
-```{r figure-files}
-sort(list.files(fig_dir, pattern = "\\.png$"))
-```
 
 # References
 
@@ -480,12 +434,6 @@ sort(list.files(fig_dir, pattern = "\\.png$"))
    *Nucleic Acids Research*, 43, e47.
 5. Benjamini Y. and Hochberg Y. (1995). Controlling the false discovery rate: a practical and powerful approach to
    multiple testing. *Journal of the Royal Statistical Society B*, 57, 289-300.
-6. Ruzicka W. B. et al. (2024). Single-cell multi-cohort dissection of the schizophrenia transcriptome. *Science*, 384,
-   eadg5136.
-7. Snijders G. J. L. J. et al. (2021). A loss of mature microglial markers without immune activation in schizophrenia.
-   *Glia*, 69, 1251–1267.
-8. Hayashi Y. et al. (2012). Neuropathological similarities and differences between schizophrenia and bipolar
-   disorder: a flow cytometric postmortem brain study. *PLoS ONE*, 7, e33019.
 
 # Session info
 

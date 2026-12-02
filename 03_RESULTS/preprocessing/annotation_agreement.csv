@@ -1,0 +1,3 @@
+"measure","value"
+"adjusted Rand index (our clusters vs subclasses of the authors)",0.7
+"nuclei with the same name in both annotations (%)",92

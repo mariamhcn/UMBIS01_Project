@@ -25,9 +25,7 @@ Each step starts with a short explanation of **what we do and why**, then the co
 - a **"How to read"** box, to understand the figure without knowing the method;
 - an **"Interpretation"** box, with the HBCC results.
 
-Each figure answers a part of the question. Figures are saved as `.png` (300 dpi) in `04_FIGURES/Q3_enrichment/`,
-and all the tables in `03_RESULTS/Q3_enrichment/`; the list of figures is at the end of the notebook. References are
-numbered in square brackets and listed at the end.
+Each figure answers a part of the question. Figures are saved as `.png` in `04_FIGURES/Q3_enrichment/`, and the tables in `03_RESULTS/Q3_enrichment/`.
 :::
 
 # Overview
@@ -51,25 +49,10 @@ disturb the same function: a pathway contains dozens of genes, and each disease 
 Q3 groups genes into **gene sets** (lists of genes known to work together, for example "synaptic vesicle cycle") and
 asks which functions are altered, in SCZ, in BD, and in both.
 
-| Notebook | Answers | Gives to Q3 |
-|----------|---------|-------------|
-| Q1 – altered populations | *where?* which cell types are most affected | the key cell types to look at first |
-| Q2 – pseudobulk DE | *what?* which genes change in SCZ and in BD | the table of all tested genes and their statistics |
-| **Q3 – this notebook** | ***which functions?*** do the changes converge on the same pathways | — |
-| Q4 – cell communication | *which signals?* | pathways involving ligands / receptors can be checked in Q4 |
-
 ## Two methods, used one after the other: ORA, then GSEA
 
 We follow the HBC Training lesson on pseudobulk data [1], which is exactly our Q2 → Q3 situation, with the
 `clusterProfiler` package [2].
-
-- **ORA (over-representation analysis)** takes the list of significant genes (DEGs) and asks: *does this list contain
-  more genes of a given function than expected by chance?* It is simple and close to the Q2 results, but it depends on
-  the significance threshold.
-- **GSEA (gene set enrichment analysis)** [3] takes **all** tested genes, ranked from the most increased to the most
-  decreased, and asks: *are the genes of a function grouped at the top or at the bottom of this ranking?* It needs no
-  threshold and gives a direction (up or down). It can detect a function where many genes change a little, which is
-  exactly what H1 predicts if SCZ and BD reach the same function through different genes.
 
 Results found by **both** methods are the most reliable.
 
@@ -86,17 +69,31 @@ The notebook follows three stages, summarised below: each box is a step and a qu
 it.
 
 ```{r fig-reasoning, echo=FALSE, fig.width=12, fig.height=8}
-# Drawn here, before the setup, so the reader sees the logic first; saved in 04_FIGURES in the setup
 suppressPackageStartupMessages(library(ggplot2))
 source("scripts/utils_figures.R")
 source("scripts/utils_enrichment.R")
-p_reasoning <- plot_reasoning()
+# Same diagram as the full notebook, with the steps and figure numbers of this version
+p_reasoning <- plot_reasoning_diagram(
+  data.frame(head = c("1. Significant genes", "2. All genes", "3. SCZ versus BD"),
+             sub  = c("Part A (ORA), steps A1 to A3", "Part B (GSEA), steps B1 to B3", "Part B (GSEA), steps B4 to B6"),
+             fill = c("#f4dcfa", "#e9c2f5", "#e2a9f1"), border = "#8e3fb0"),
+  data.frame(col  = c(1, 1, 1, 2, 2, 2, 3, 3, 3),
+             step = c("A1", "A2", "A3", "B1", "B2", "B3", "B4", "B5", "B6"),
+             text = c("In which cell types do\nthe significant genes\npoint to functions?",
+                      "Which functions?\n(GO)",
+                      "Do SCZ and BD change\nthe same genes?",
+                      "How to read\none GSEA result",
+                      "In which cell types are\ngene sets shifted?",
+                      "Which gene sets?",
+                      "Shared or specific\nto one disease?",
+                      "Same pathway,\nsame genes?",
+                      "And the synapse?"),
+             out  = c("F01", "F02", "F03", "F04", "F05", "F06", "F07, F08", "F09", "F10")),
+  conclusion = "Conclusion: answer to Q3 and H1",
+  title = "How the notebook answers Q3",
+  subtitle = "We first look at the significant genes (ORA), then at all genes (GSEA), then compare SCZ and BD")
 p_reasoning
 ```
-
-**How the notebook answers Q3.** We first look at the significant genes of Q2 (Part A, ORA), then at all genes, ranked
-(Part B, GSEA), and finally compare SCZ and BD (Part B, steps B4 to B6). Steps 1 and 2 (the Q2 results and the gene sets
-tested) come before Part A; the conclusion gathers all the answers.
 
 # Setup
 
@@ -116,6 +113,7 @@ suppressPackageStartupMessages({
   library(ggplot2)
   library(patchwork)
   library(clusterProfiler)
+  library(enrichplot)
   library(org.Hs.eg.db)
 })
 select <- dplyr::select # org.Hs.eg.db also has a select(): use the dplyr one for tables
@@ -179,10 +177,10 @@ label_contrast <- function(x) {
 in each cell type. The table has one row per gene, cell type and comparison, with the DESeq2 results:
 `log2FoldChange` (size and direction of the change), `stat` (used to rank genes), and `padj` (p-value adjusted for the
 number of genes tested). **All tested genes** are kept, not only the significant ones: the GSEA needs the full ranking,
-and the ORA needs them as the background ("universe").
+and the ORA uses them as the reference set of genes it compares the significant genes with.
 
 ```{r load-de}
-de <- load_de_results(de_path)   # stops with a clear message if a column is missing
+de <- load_de_results(de_path)
 
 cell_types <- sort(unique(de$cell_type))
 cell_order <- order_cell_types(cell_types)   # excitatory neurons, inhibitory neurons, glia, vascular cells
@@ -194,10 +192,9 @@ deg_counts <- de |>
             up       = sum(padj < alpha & log2FoldChange > 0, na.rm = TRUE),
             down     = sum(padj < alpha & log2FoldChange < 0, na.rm = TRUE),
             .groups  = "drop")
-write.csv(deg_counts, file.path(out_dir, "deg_counts.csv"), row.names = FALSE)
 ```
 
-The number of significant genes per cell type and comparison is saved in `deg_counts.csv` and shown in Figure F01 (A).
+The number of significant genes per cell type and comparison is shown in Figure F01 (A).
 
 **Quick check of the gene ranking.** The GSEA ranks genes by the Wald statistic. If Q2 worked well, most genes do not
 change, so the statistic should be centred on 0 (median close to 0). A median far from 0 would point to a problem in Q2
@@ -296,14 +293,12 @@ genes).
 **Our choices.**
 
 - Up- and down-regulated genes are tested **separately**: otherwise we could not tell whether a function goes up or down.
-- The background (**universe**) is the set of genes tested in Q2 for that cell type, not the whole genome. With the
+- The **reference set** is the genes tested in Q2 for that cell type, not the whole genome (argument `universe` of
+  `clusterProfiler`). With the
   whole genome, every brain function would look enriched, only because genes not expressed in the brain can never be
   significant.
 - `compareCluster()` runs the ORA on the four lists of a cell type together, so SCZ and BD can be compared.
 - Lists with fewer than 5 genes are skipped.
-- A function is kept only if it contains **at least `r min_genes_term` significant genes** of the list, as in Metascape
-  [4]. With 1 or 2 genes, a function can look enriched by chance alone (one gene out of one is "100 %"), and one or two
-  genes cannot show that a whole function is affected.
 
 ```{r ora-run, cache=TRUE, cache.extra=list(tools::md5sum(de_path), min_genes_term)}
 # GO Biological Process: enrichGO through compareCluster, then similar terms merged with simplify()
@@ -336,8 +331,14 @@ write.csv(ora_go_table, file.path(out_dir, "ora_go_bp.csv"), row.names = FALSE)
 write.csv(ora_curated_table, file.path(out_dir, "ora_curated.csv"), row.names = FALSE)
 ```
 
+```{r save-ora}
+# Written here too, because a cached chunk does not re-write its files when its cache is reused
+write.csv(ora_go_table, file.path(out_dir, "ora_go_bp.csv"), row.names = FALSE)
+write.csv(ora_curated_table, file.path(out_dir, "ora_curated.csv"), row.names = FALSE)
+```
+
 The full ORA results (all functions, all cell types, with their genes in the column `geneID`) are saved in
-`03_RESULTS/Q3_enrichment/ora_go_bp.csv` and `ora_curated.csv`. The notebook shows them as figures.
+`03_RESULTS/Q3_enrichment/ora_go_bp.csv` and `ora_curated.csv`.
 
 ## Step A1 – Where does ORA find something?
 
@@ -373,7 +374,12 @@ even if the list contains many genes.
 
 **What we do and why.** For each cell type, we show the 3 most significant functions of each list. One figure per
 family of cell types (excitatory neurons, inhibitory neurons, glial cells, vascular cells), one panel per cell type, so
-that each figure can be read on its own in the report or the slides.
+that each figure can be read on its own in the report or the slides. The same analysis with Hallmark, Reactome and
+SynGO is saved in `ora_curated.csv`.
+
+**To go further.** This step gives the detail behind Figure F01 (B): it names the functions that ORA finds in each
+list. It is not needed to answer Q3, but it shows which kinds of functions come out of the significant genes alone,
+and that they are almost never the same in SCZ and BD. Part B (GSEA) then looks at the functions with all genes.
 
 ```{r fig-F02}
 F02_files <- save_ora_family_figures(ora_go_table, "GO Biological Process", "Q3_F02_ORA_GO",
@@ -417,60 +423,14 @@ is changed in the same way by both diseases.
   also act outside muscle: we read them with caution.
 :::
 
-## Step A3 – Same question with Hallmark, Reactome and SynGO
-
-**What we do and why.** GO is very detailed. The three other collections give complementary views: Hallmark groups
-the results into 50 well-known processes, Reactome describes signalling and metabolic pathways, and SynGO is limited to
-the synapse. The figures have the same layout as F02.
-
-```{r fig-F03}
-F03_files <- lapply(setNames(names(msigdb_like), names(msigdb_like)), function(coll) {
-  save_ora_family_figures(filter(ora_curated_table, collection == coll), coll,
-                          paste0("Q3_F03_ORA_", coll), cell_order, fig_dir)
-})
-```
-
-::: {.panel-tabset}
-
-```{r fig-F03-show, results="asis", echo=FALSE}
-# one tab per collection
-for (coll in names(F03_files)) {
-  cat("\n## ", coll, " {.unnumbered .unlisted}\n\n", sep = "")
-  if (length(F03_files[[coll]]) == 0) cat("No over-represented function in any cell type.\n\n")
-  for (f in F03_files[[coll]]) cat("![](", f, ")\n\n", sep = "")
-}
-```
-
-:::
-
-**Figure Q3-F03 – Functions over-represented among the significant genes (Hallmark, Reactome, SynGO).** One tab per
-collection, one figure per family of cell types, one panel per cell type. ORA with `enricher` through
-`compareCluster`, adjusted p < 0.05, at least `r min_genes_term` genes; 3 most significant sets per list.
-
-::: {.callout-tip title="How to read"}
-Same reading as F02. Click on a tab to choose the collection; the figures of the different families follow each other.
-:::
-
-::: {.callout-important title="Interpretation"}
-- **Hallmark** groups the results into a few well-known processes: inflammation (TNFA signalling via NFKB, interferon
-  gamma, IL6), low oxygen (hypoxia) and growth signalling (mTORC1). They appear in glial cells (Astro, Micro, OPC,
-  Oligo: mostly BD up) and vascular cells (Endo, PC: SCZ up). These are the **same processes in both diseases**, but
-  rarely in the same cell type and list.
-- **Reactome** confirms GO: mitochondrial respiration up in SCZ in deep-layer neurons, heat-stress response up in SCZ in
-  vascular cells. It also finds a synaptic signal: GABA receptor activation and synaptic transmission are down in BD in
-  IN_VIP.
-- **SynGO**, the synaptic collection, gives almost no result: **ORA is nearly blind to the synaptic part of our
-  question.**
-:::
-
-## Step A4 – Do SCZ and BD change the same genes?
+## Step A3 – Do SCZ and BD change the same genes?
 
 **What we do and why.** Before comparing functions between the two diseases, we measure how much they share at the
 **gene** level. Each significant gene of a cell type is classified as significant in both diseases in the same
 direction (shared), in one disease only, or in both with opposite directions. The overlap is summarised by the
 **Jaccard index**: shared genes / all significant genes (0 = no gene in common, 1 = identical lists). H1 predicts a low
 overlap of genes, but a larger overlap of functions (Part B). Q2 already describes shared and specific genes; here we
-compute the value that Figure F10 compares with the pathway level.
+compute the value that Figure F09 compares with the pathway level.
 
 ```{r deg-overlap}
 deg_status <- de |>
@@ -498,13 +458,13 @@ deg_overlap <- deg_overlap |>
 write.csv(deg_overlap, file.path(out_dir, "deg_overlap.csv"), row.names = FALSE)
 ```
 
-```{r fig-F04, fig.width=10, fig.height=7.5}
-p_F04 <- plot_deg_overlap(deg_overlap, cell_order)
-p_F04
-save_figure(p_F04, "Q3_F04_DEG_overlap", fig_dir, width = 10, height = 7.5)
+```{r fig-F03, fig.width=10, fig.height=7.5}
+p_F03 <- plot_deg_overlap(deg_overlap, cell_order)
+p_F03
+save_figure(p_F03, "Q3_F03_DEG_overlap", fig_dir, width = 10, height = 7.5)
 ```
 
-**Figure Q3-F04 – Overlap of the significant genes of SCZ and BD, per cell type.** For each cell type, share of its
+**Figure Q3-F03 – Overlap of the significant genes of SCZ and BD, per cell type.** For each cell type, share of its
 significant genes (DESeq2, adjusted p < 0.05, SCZ or BD vs controls) that are significant in SCZ only, in BD only, in
 both with the same direction, or in both with opposite directions. J = Jaccard index (shared in the same direction /
 all significant genes); number of significant genes in brackets.
@@ -523,13 +483,11 @@ change the same genes.
 
 ## What Part A tells us, and why we need Part B
 
-At the gene level, SCZ and BD look different (F04). ORA finds functions in only part of the lists, rarely the same in
-both diseases, and almost no synaptic function (F01–F03). But ORA has a blind spot: it only uses the genes above the
+At the gene level, SCZ and BD look different (F03). ORA finds functions in only part of the lists, rarely the same in
+both diseases, and almost no synaptic function (F01, F02). But ORA has a blind spot: it only uses the genes above the
 significance threshold. If a disease changes **many genes of a function a little**, none of them passes the threshold
 and ORA sees nothing. This is exactly what H1 predicts: two diseases reaching the same function through different,
-modest changes. Part B therefore uses a method that looks at **all** genes, without a threshold: GSEA. This is also the
-approach of the PsychAD study, which tested gene sets on the statistics of all genes [7].
-
+modest changes. Part B therefore uses a method that looks at **all** genes, without a threshold: GSEA.
 
 # Part B – Gene set enrichment analysis (GSEA)
 
@@ -560,7 +518,7 @@ because the whole question is a comparison: SCZ against BD, and one cell type ag
 - `gseGO()` for GO, `GSEA()` for Hallmark, Reactome and SynGO.
 - All tested sets are kept (`pvalueCutoff = 1`), so SCZ and BD can be compared on exactly the same sets; the 0.05
   threshold is applied afterwards.
-- `eps = 1e-10` (default value): p-values smaller than 10⁻¹⁰ are reported as 10⁻¹⁰, which does not change any conclusion; fixed seed for reproducibility.
+- Fixed seed for reproducibility.
 - The same GSEA is run on the direct `SCZ_vs_BD` comparison (Step B4).
 
 ```{r gsea, cache=TRUE, cache.extra=tools::md5sum(de_path)}
@@ -587,8 +545,14 @@ gsea_counts <- gsea_all |>
 write.csv(gsea_counts, file.path(out_dir, "gsea_counts.csv"), row.names = FALSE)
 ```
 
-The full results (every gene set, cell type and comparison, with NES, adjusted p-value and leading-edge genes) are saved
-in `gsea_all.csv`, and the number of shifted sets per cell type in `gsea_counts.csv`.
+```{r save-gsea}
+# Only the significant gene sets are saved: the table of all tested sets is too large to share
+gsea_significant <- filter(gsea_all, p.adjust < alpha)
+write.csv(gsea_significant, file.path(out_dir, "gsea_significant.csv"), row.names = FALSE)
+```
+
+The significant gene sets (every cell type and comparison, with NES, adjusted p-value and leading-edge genes) are saved
+in `gsea_significant.csv`.
 
 ## Step B1 – How to read one GSEA result
 
@@ -596,35 +560,38 @@ in `gsea_all.csv`, and the number of shifted sets per cell type in `gsea_counts.
 leading edge are. We take a result that matters for the rest of the notebook: the **interferon gamma response in
 microglia, in SCZ** (shifted in the same direction in SCZ and BD, in a cell type central to the project).
 
-```{r fig-F05, fig.width=10, fig.height=8}
+```{r fig-F04, fig.width=10, fig.height=8}
 ex_hit <- gsea_all |>
   filter(collection == "Hallmark", cell_type == example_celltype, disease == "SCZ", ID == example_set)
 ex_ranks <- make_ranked_list(de[de$cell_type == example_celltype & de$contrast == contrast_scz, ], ranking_metric)
-ex_genes <- collections$Hallmark$gene_symbol[collections$Hallmark$gs_name == example_set]
 
-p_F05 <- plot_gsea_example(ex_ranks, ex_genes,
-                           title = paste0(clean_set_name(example_set), " in ", example_celltype, ", SCZ vs controls"),
-                           nes = ex_hit$NES, padj = ex_hit$p.adjust)
-p_F05
-save_figure(p_F05, "Q3_F05_GSEA_example", fig_dir, width = 10, height = 8)
+# the same GSEA as in the gsea chunk, for this cell type only, to keep the clusterProfiler object
+ex_gsea <- run_gsea_object(ex_ranks, collections$Hallmark, min_size = min_set_size, max_size = max_set_size,
+                           seed = the.seed)
+p_F04 <- gseaplot2(ex_gsea, geneSetID = example_set, subplots = 1:3, pvalue_table = TRUE,
+                   title = paste0(clean_set_name(example_set), " in ", example_celltype, ", SCZ vs controls"))
+p_F04
+png(file.path(fig_dir, "Q3_F04_GSEA_example.png"), width = 10, height = 8, units = "in", res = 300)
+print(p_F04)
+invisible(dev.off())
 ```
 
-**Figure Q3-F05 – How to read a GSEA result.** Hallmark "interferon gamma response" in microglia, SCZ vs controls.
+**Figure Q3-F04 – How to read a GSEA result.** Hallmark "interferon gamma response" in microglia, SCZ vs controls.
 (A) Running enrichment score along the ranked list of all tested genes; its peak is the enrichment score, normalised
 into the NES. (B) Position of the genes of the set in the ranking. (C) Ranking statistic (DESeq2 Wald statistic), from
-the genes most increased in patients (left) to the most decreased (right). Shaded: leading edge.
+the genes most increased in patients (left) to the most decreased (right). Drawn with `gseaplot2()` (enrichplot).
 
 ::: {.callout-tip title="How to read"}
 - (C) shows all genes, ranked; (B) shows where the genes of the set fall in this ranking.
 - If they are grouped on the **left**, the running score (A) climbs to a positive peak: the set is shifted **up**. On
   the **right**, the score dips: the set is shifted **down**.
-- The shaded genes, before the peak, form the **leading edge**: they drive the result.
+- The genes before the peak form the **leading edge**: they drive the result.
 :::
 
 ::: {.callout-important title="Interpretation"}
 The genes of the interferon gamma response are concentrated on the left, among the genes increased in patients, so the
 score climbs to a peak: the interferon response is shifted up in microglia in SCZ (NES = `r round(ex_hit$NES, 2)`,
-adjusted p = `r signif(ex_hit$p.adjust, 2)`). The shaded genes before the peak are the ones that drive this result.
+adjusted p = `r signif(ex_hit$p.adjust, 2)`). The genes before the peak are the ones that drive this result.
 :::
 
 ## Step B2 – Where? Number of shifted gene sets per cell type
@@ -632,22 +599,22 @@ adjusted p = `r signif(ex_hit$p.adjust, 2)`). The shaded genes before the peak a
 **What we do and why.** We count, for each cell type and disease, the gene sets significantly shifted up or down. This
 is the GSEA counterpart of Figure F01 (A): it tells us which cell types are the most affected at the level of functions.
 
-```{r fig-F06}
-F06_files <- lapply(setNames(nm = c("Hallmark", "GO_BP", "Reactome")), function(coll) {
-  save_figure(plot_gsea_counts(gsea_all, coll, cell_order, alpha), paste0("Q3_F06_GSEA_counts_", coll),
+```{r fig-F05}
+F05_files <- lapply(setNames(nm = c("Hallmark", "GO_BP", "Reactome")), function(coll) {
+  save_figure(plot_gsea_counts(gsea_all, coll, cell_order, alpha), paste0("Q3_F05_GSEA_counts_", coll),
               fig_dir, width = 10, height = 7.5)
 })
 ```
 
 ::: {.panel-tabset}
 
-```{r fig-F06-show, results="asis", echo=FALSE}
-show_figures_in_tabs(F06_files)   # one tab per collection
+```{r fig-F05-show, results="asis", echo=FALSE}
+show_figures_in_tabs(F05_files)   # one tab per collection
 ```
 
 :::
 
-**Figure Q3-F06 – Number of gene sets shifted in patients, per cell type.** GSEA, adjusted p < 0.05, SCZ vs controls
+**Figure Q3-F05 – Number of gene sets shifted in patients, per cell type.** GSEA, adjusted p < 0.05, SCZ vs controls
 (left) and BD vs controls (right). Orange: sets shifted up (NES > 0); purple: shifted down (NES < 0). One tab per
 collection (Hallmark: 50 sets; GO Biological Process; Reactome).
 
@@ -670,24 +637,24 @@ patients; bars to the left, among the decreased genes. Compare with F01 (A), whi
 
 **What we do and why.** We now name the gene sets. To keep the figure readable, we show the **30 gene sets significant
 in the largest number of cell types** (in SCZ or BD). Rows with similar profiles are placed next to each other
-(hierarchical clustering). All the results are in `gsea_all.csv`.
+(hierarchical clustering). The significant sets are in `gsea_significant.csv`.
 
-```{r fig-F07}
-F07_files <- lapply(setNames(nm = c("Hallmark", "GO_BP", "Reactome")), function(coll) {
+```{r fig-F06}
+F06_files <- lapply(setNames(nm = c("Hallmark", "GO_BP", "Reactome")), function(coll) {
   save_figure(plot_gsea_heatmap(gsea_all, coll, cell_order, n_sets = 30, alpha = alpha),
-              paste0("Q3_F07_NES_heatmap_", coll), fig_dir, width = 17, height = 10)
+              paste0("Q3_F06_NES_heatmap_", coll), fig_dir, width = 17, height = 10)
 })
 ```
 
 ::: {.panel-tabset}
 
-```{r fig-F07-show, results="asis", echo=FALSE}
-show_figures_in_tabs(F07_files)   # one tab per collection
+```{r fig-F06-show, results="asis", echo=FALSE}
+show_figures_in_tabs(F06_files)   # one tab per collection
 ```
 
 :::
 
-**Figure Q3-F07 – Gene sets shifted in SCZ (A) and BD (B).** NES (colour) of the 30 gene sets significant in the
+**Figure Q3-F06 – Gene sets shifted in SCZ (A) and BD (B).** NES (colour) of the 30 gene sets significant in the
 largest number of cell types, per cell type grouped by family. Orange: shifted up; purple: shifted down; * adjusted
 p < 0.05. One tab per collection.
 
@@ -754,13 +721,13 @@ nes_cor <- paired |>
 write.csv(nes_cor, file.path(out_dir, "nes_correlation_scz_bd.csv"), row.names = FALSE)
 ```
 
-```{r fig-F08, fig.width=14, fig.height=8.5}
-p_F08 <- plot_shared_specific(paired, "Hallmark", cell_order)
-p_F08
-save_figure(p_F08, "Q3_F08_shared_specific", fig_dir, width = 14, height = 8.5)
+```{r fig-F07, fig.width=14, fig.height=8.5}
+p_F07 <- plot_shared_specific(paired, "Hallmark", cell_order)
+p_F07
+save_figure(p_F07, "Q3_F07_shared_specific", fig_dir, width = 14, height = 8.5)
 ```
 
-**Figure Q3-F08 – Shared and disease-specific gene sets, and similarity of the SCZ and BD profiles.** (A) Hallmark
+**Figure Q3-F07 – Shared and disease-specific gene sets, and similarity of the SCZ and BD profiles.** (A) Hallmark
 gene sets significant (GSEA, adjusted p < 0.05) in at least one disease compared with controls, per cell type and
 category: shared with the same direction (purple), shared with opposite directions (orange), SCZ only (blue) or BD only
 (red); dark = confirmed by the direct SCZ vs BD test, light = not confirmed. (B) Spearman correlation of the NES of all
@@ -784,18 +751,18 @@ type; close to 0, unrelated profiles.
   convergence is stronger at the level of functions than of genes, as H1 predicts.
 :::
 
-**Which gene sets truly differ between SCZ and BD?** The direct comparison, on the same gene sets as F07.
+**Which gene sets truly differ between SCZ and BD?** The direct comparison, on the same gene sets as F06.
 
-```{r fig-F09, fig.width=10, fig.height=10}
-p_F09 <- plot_gsea_heatmap(gsea_all, "Hallmark", cell_order, n_sets = 30, alpha = alpha, diseases = "SCZ vs BD",
+```{r fig-F08, fig.width=10, fig.height=10}
+p_F08 <- plot_gsea_heatmap(gsea_all, "Hallmark", cell_order, n_sets = 30, alpha = alpha, diseases = "SCZ vs BD",
                            title = "Gene sets that differ between SCZ and BD (Hallmark)",
-                           subtitle = "Direct comparison of the two diseases, same gene sets as F07; * adjusted p < 0.05")
-p_F09
-save_figure(p_F09, "Q3_F09_direct_SCZ_vs_BD", fig_dir, width = 10, height = 10)
+                           subtitle = "Direct comparison of the two diseases, same gene sets as F06; * adjusted p < 0.05")
+p_F08
+save_figure(p_F08, "Q3_F08_direct_SCZ_vs_BD", fig_dir, width = 10, height = 10)
 ```
 
-**Figure Q3-F09 – Gene sets that differ between SCZ and BD.** NES of the direct SCZ vs BD comparison (patients compared
-with each other) for the 30 Hallmark sets of F07. Orange: higher in SCZ than in BD; purple: higher in BD than in SCZ;
+**Figure Q3-F08 – Gene sets that differ between SCZ and BD.** NES of the direct SCZ vs BD comparison (patients compared
+with each other) for the 30 Hallmark sets of F06. Orange: higher in SCZ than in BD; purple: higher in BD than in SCZ;
 \* adjusted p < 0.05.
 
 ::: {.callout-tip title="How to read"}
@@ -804,7 +771,7 @@ that cell type. Without a star, the two diseases cannot be told apart for that s
 :::
 
 ::: {.callout-important title="Interpretation"}
-- The confirmed differences follow the split of F08. Protein secretion, MYC targets and the unfolded protein response
+- The confirmed differences follow the split of F07. Protein secretion, MYC targets and the unfolded protein response
   are higher in SCZ in upper-layer neurons and interneurons.
 - Hypoxia, mTORC1 and TNFA signalling are higher in BD in deep-layer neurons (EN_L6B, EN_L6_CT, EN_L6_IT_1).
 - In vascular cells (Endo, VLMC), many processes are higher in SCZ.
@@ -820,7 +787,7 @@ J = \frac{\text{genes driving the pathway in both diseases}}{\text{genes driving
 $$
 
 J = 0: completely different genes; J = 1: the same genes. For example, the interferon gamma response in microglia
-(F05) has 187 tested genes; 90 drive it in SCZ and 65 in BD, 46 of them in both: J = 46 / 109 = 0.42.
+(F04) has 187 tested genes; 90 drive it in SCZ and 65 in BD, 46 of them in both: J = 46 / 109 = 0.42.
 
 To judge whether J is large, we need a reference: if each disease picked its driving genes **at random** inside the
 pathway, they would still share some genes by coincidence. With a genes in SCZ and b in BD among the n genes of the
@@ -832,21 +799,19 @@ between 0 and 1 and not normally distributed. P-values are corrected over the 23
 ```{r leading-edge}
 shared <- paired |>
   filter(category == "shared_concordant") |>
-  add_leading_edge_overlap() |>
-  add_expected_jaccard(gsea_all)
-write.csv(shared, file.path(out_dir, "shared_sets_leading_edge.csv"), row.names = FALSE)
+  add_leading_edge_overlap(gsea_all)
 
 le_test <- test_leading_edge(shared)
 write.csv(le_test, file.path(out_dir, "leading_edge_test.csv"), row.names = FALSE)
 ```
 
-```{r fig-F10, fig.width=14, fig.height=10}
-p_F10 <- plot_leading_edge(shared, le_test, cell_order, alpha = alpha, seed = the.seed)
-p_F10
-save_figure(p_F10, "Q3_F10_leading_edge_overlap", fig_dir, width = 14, height = 10)
+```{r fig-F09, fig.width=14, fig.height=10}
+p_F09 <- plot_leading_edge(shared, le_test, cell_order, alpha = alpha, seed = the.seed)
+p_F09
+save_figure(p_F09, "Q3_F09_leading_edge_overlap", fig_dir, width = 14, height = 10)
 ```
 
-**Figure Q3-F10 – Overlap of the genes driving the pathways shared by SCZ and BD.** For each pathway shifted in the
+**Figure Q3-F09 – Overlap of the genes driving the pathways shared by SCZ and BD.** For each pathway shifted in the
 same direction in both diseases (GO, Hallmark, Reactome), Jaccard index between its leading-edge genes in SCZ and in BD
 (purple), and the value expected if each disease picked its driving genes at random inside the pathway (grey). One dot
 per pathway. (A) Excitatory neurons, (B) inhibitory neurons, (C) glial cells, (D) vascular cells; in brackets, the
@@ -863,7 +828,7 @@ than chance would predict. The higher the purple box, the more the two diseases 
 - In 20 of the 23 cell types, the observed overlap is significantly **higher than chance** (median J ≈ 0.4 against
   ≈ 0.2). The three non-significant cell types (EN_L5_6_NP, IN_LAMP5_LHX6, IN_PVALB_CHC) have only 2 to 6 shared
   pathways.
-- It is also far higher than the overlap of the significant genes (J ≈ 0.05, F04): the very low gene overlap of Part A
+- It is also far higher than the overlap of the significant genes (J ≈ 0.05, F03): the very low gene overlap of Part A
   comes largely from the significance threshold.
 - But J ≈ 0.4 is far from 1: about 60 % of the driving genes are seen in one disease only.
 - The shared pathways therefore rest on **a common core of genes, plus genes specific to each disease**.
@@ -876,29 +841,29 @@ than chance would predict. The higher the purple box, the more the two diseases 
 
 **What we do and why.** The question asks specifically about synaptic and neurotransmission pathways, for three
 reasons: (1) the common genetic risk of SCZ is concentrated in genes of neurons and of synaptic organisation,
-differentiation and transmission [8]; (2) the genetic risk of BD is enriched in synaptic signalling genes, in neurons of
-the prefrontal cortex [9]; (3) bulk cortex studies report decreased neuronal and synaptic gene modules in SCZ [10]. We
+differentiation and transmission [7]; (2) the genetic risk of BD is enriched in synaptic signalling genes, in neurons of
+the prefrontal cortex [8]; (3) bulk cortex studies report decreased neuronal and synaptic gene modules in SCZ [9]. We
 use SynGO, a database of synaptic genes curated by experts [6], more reliable for the synapse than GO, whose synaptic
 terms are numerous, redundant and partly predicted automatically. We use SynGO release 1.3: the two top-level terms
 ("synapse" and "process in the synapse") and their direct children (for example presynapse, postsynapse, synaptic
 signalling, synapse organisation); each term includes the genes of its sub-terms. Terms with fewer than
 `r min_set_size` tested genes are left out by GSEA.
 
-```{r fig-F11, fig.width=11, fig.height=12}
-p_F11 <- plot_gsea_heatmap(gsea_all, "SynGO", cell_order, n_sets = 20, alpha = alpha,
+```{r fig-F10, fig.width=11, fig.height=12}
+p_F10 <- plot_gsea_heatmap(gsea_all, "SynGO", cell_order, n_sets = 20, alpha = alpha,
                            diseases = c("SCZ", "BD", "SCZ vs BD"), side_by_side = FALSE,
                            title = "Synaptic gene sets (SynGO) in SCZ and BD",
                            subtitle = "All SynGO sets significant in at least one cell type; * adjusted p < 0.05")
-p_F11
-save_figure(p_F11, "Q3_F11_SynGO", fig_dir, width = 11, height = 12)
+p_F10
+save_figure(p_F10, "Q3_F10_SynGO", fig_dir, width = 11, height = 12)
 ```
 
-**Figure Q3-F11 – Synaptic gene sets (SynGO) in SCZ and BD.** NES of the SynGO gene sets, per cell type grouped by
+**Figure Q3-F10 – Synaptic gene sets (SynGO) in SCZ and BD.** NES of the SynGO gene sets, per cell type grouped by
 family: (A) SCZ vs controls, (B) BD vs controls, (C) direct SCZ vs BD comparison (orange = higher in SCZ than in BD).
 \* adjusted p < 0.05.
 
 ::: {.callout-tip title="How to read"}
-Same reading as F07: orange = synaptic genes grouped among the genes increased in patients, purple = among the decreased
+Same reading as F06: orange = synaptic genes grouped among the genes increased in patients, purple = among the decreased
 genes. Compare panels A and B column by column; a star in panel C means that the two diseases differ for that synaptic
 function in that cell type.
 :::
@@ -953,8 +918,6 @@ merged with `simplify()`, so the GO overlap is a lower bound.
 - About 60 % of the functions found by ORA are also found by GSEA: the two methods agree on the strongest results.
 - GSEA finds many more functions than ORA (`GSEA_only`), as expected: many small, coordinated changes do not pass the
   significance threshold of the genes.
-- The functions found by both methods are the most robust and are preferred in the report (for example, in Hallmark:
-  interferon responses in astrocytes and microglia; hypoxia, mTORC1 and TNFA signalling in glial and vascular cells).
 :::
 
 # Conclusion
@@ -962,103 +925,28 @@ merged with `simplify()`, so the GO overlap is a lower bound.
 ::: {.callout-important title="Summary table"}
 | Element | Result | Figure |
 |---------|--------|--------|
-| Main functions over-represented among the significant genes (ORA) | mitochondrial energy production up in SCZ in deep-layer neurons; protein folding up in SCZ in microglia and vascular cells; few synaptic functions; almost never the same function in SCZ and BD | F02, F03 |
-| Cell types with the most pathway changes | SCZ: upper-layer neurons (EN_L2_3_IT), CGE interneurons, glial and vascular cells; BD: deep-layer neurons (EN_L6B, EN_L6_IT), glial cells, pericytes | F06 |
-| Main shared functions (same direction in SCZ and BD) | interferon responses, IL6/STAT3 and TNFA signalling, hypoxia, mTORC1, protein secretion, cell cycle; almost always shifted up; mostly in Astro, Micro, OPC and PC | F07, F08 |
-| Functions that truly differ between SCZ and BD (direct test) | protein secretion, MYC targets, unfolded protein response higher in SCZ in upper-layer neurons and interneurons; hypoxia, mTORC1, TNFA signalling higher in BD in deep-layer neurons; synaptic sets | F08, F09, F11 |
-| Are the overall pathway profiles of SCZ and BD similar? | yes in Astro, Micro, OPC and PC (rho 0.67–0.83); much less in neurons (rho 0.04–0.51) | F08 (B) |
-| Gene-level overlap vs overlap of the genes driving shared pathways | significant genes: J ≈ 0.05; genes driving the shared pathways: J ≈ 0.4, twice the value expected by chance (≈ 0.2), significant in 20 of 23 cell types | F04, F10 |
+| Main functions over-represented among the significant genes (ORA) | mitochondrial energy production up in SCZ in deep-layer neurons; protein folding up in SCZ in microglia and vascular cells; few synaptic functions; almost never the same function in SCZ and BD | F02 |
+| Cell types with the most pathway changes | SCZ: upper-layer neurons (EN_L2_3_IT), CGE interneurons, glial and vascular cells; BD: deep-layer neurons (EN_L6B, EN_L6_IT), glial cells, pericytes | F05 |
+| Main shared functions (same direction in SCZ and BD) | interferon responses, IL6/STAT3 and TNFA signalling, hypoxia, mTORC1, protein secretion, cell cycle; almost always shifted up; mostly in Astro, Micro, OPC and PC | F06, F07 |
+| Functions that truly differ between SCZ and BD (direct test) | protein secretion, MYC targets, unfolded protein response higher in SCZ in upper-layer neurons and interneurons; hypoxia, mTORC1, TNFA signalling higher in BD in deep-layer neurons; synaptic sets | F07, F08, F10 |
+| Are the overall pathway profiles of SCZ and BD similar? | yes in Astro, Micro, OPC and PC (rho 0.67–0.83); much less in neurons (rho 0.04–0.51) | F07 (B) |
+| Gene-level overlap vs overlap of the genes driving shared pathways | significant genes: J ≈ 0.05; genes driving the shared pathways: J ≈ 0.4, twice the value expected by chance (≈ 0.2), significant in 20 of 23 cell types | F03, F09 |
 | Results found by both ORA and GSEA | about 60 % of the ORA functions are also found by GSEA | table |
-| Synaptic sets: direction and cell types | SCZ: up in upper-layer neurons and interneurons, down in deep-layer neurons; BD: down in EN_L3_5_IT neurons and interneurons; glia: down in SCZ | F11 |
-| **Is H1 supported?** | **partly**: shared functions through partly shared genes, but only in glial and vascular cells; the two disorders differ at the synapse | F08, F10, F11 |
+| Synaptic sets: direction and cell types | SCZ: up in upper-layer neurons and interneurons, down in deep-layer neurons; BD: down in EN_L3_5_IT neurons and interneurons; glia: down in SCZ | F10 |
+| **Is H1 supported?** | **partly**: shared functions through partly shared genes, but only in glial and vascular cells; the two disorders differ at the synapse | F07, F09, F10 |
 :::
 
-**Answer to Q3.** SCZ and BD share few significant genes (F04), but they converge on common biological functions (F07,
-F08). The convergence is strongest in glial and vascular cells: in astrocytes, microglia, OPC and pericytes, most
+**Answer to Q3.** SCZ and BD share few significant genes (F03), but they converge on common biological functions (F06,
+F07). The convergence is strongest in glial and vascular cells: in astrocytes, microglia, OPC and pericytes, most
 altered gene sets are shared and the whole profiles are similar (rho 0.67–0.83). The shared functions are mainly
 inflammatory (interferon responses, IL6/STAT3, TNFA signalling), stress-related (hypoxia, protein folding) and
 growth-related (mTORC1). These shared pathways rest on a common core of driving genes, twice larger than expected by
-chance, plus genes specific to each disease (F10). Neurons, and above all the synapse, are where the two disorders
-diverge (F11).
-
-**In one sentence:** SCZ and BD converge on inflammatory and stress pathways in glial and vascular cells, through partly
-shared genes, but diverge at the synapse of cortical neurons.
+chance, plus genes specific to each disease (F09). Neurons, and above all the synapse, are where the two disorders
+diverge (F10).
 
 **Is H1 supported?** Partly. SCZ and BD do affect the same functions through only partly shared genes, as H1 predicts.
 But this convergence is limited to glial and vascular cells; for the synaptic functions targeted by the question, the
 two disorders differ.
-
-**Our results in the light of the literature.** A partial convergence is what the genetics predict. SCZ and BD are the
-pair of brain disorders with the highest shared heritability in the PsychAD atlas, yet their transcriptomic similarity
-is only moderate, and lower than their genetic overlap would suggest [7]. Our results locate this partial convergence:
-it is found in glial and vascular cells, not in neurons.
-
-The shared glial signal is mostly inflammatory. This agrees with the astrocyte gene module increased in both disorders
-in bulk cortex [10], and with the increase of inflammation in the DLPFC in SCZ, weaker in BD and mostly IL6/STAT3 [11],
-as in our data. Part of the shared stress signal is probably not specific to SCZ and BD: protein folding is one of the
-signatures shared by all eight brain disorders of the PsychAD atlas [7].
-
-At the synapse, our SCZ results reproduce the layer pattern of the largest single-nucleus study of SCZ [12]: synaptic
-gene sets decreased in deep-layer excitatory neurons, but increased in upper-layer neurons. In astrocytes, the decrease
-of cholesterol homeostasis and synaptic gene sets in SCZ matches the synaptic neuron–astrocyte program, which declines
-in SCZ and with age [13]; this links Q3 to Q5. For BD, single-cell data are scarce; the decrease we observe at the
-synapse fits the enrichment of BD genetic risk in synaptic signalling genes [9], as for SCZ [8]. Finally, the decrease
-of oxidative phosphorylation in BD agrees with the mitochondrial module decreased in both disorders [10]; its increase
-in SCZ upper-layer neurons does not, and may reflect the cell-type resolution of our data.
-
-**Links with the other questions.**
-
-- **Q1 (composition)**: Microglia are fewer in both disorders (Q1), yet they share inflammatory pathways in SCZ and BD (F07, F08); this shift in expression is measured within the cell type, so it is not a consequence of the change in number.
-- **Q2 (genes)**: The convergence is stronger at the level of functions than of genes: SCZ–BD similarity is higher for pathways than for fold changes in 18 of 23 cell types (F08).
-- **Q4 (communication)**: Q4 finds changes in synaptic adhesion pathways (NRXN, NCAM, among others) and weaker GABAergic signalling, in line with the divergence of SCZ and BD at the synapse seen here; Q4 is exploratory (no donor-level test).
-- **Q5 (ageing)**: Q5 finds an older-looking profile in several cell types, shared by SCZ and BD, but carried by the genes that change with normal ageing, not by the inflammation signatures: the shared glial inflammation of Q3 and the ageing-like profile of Q5 are two different signals.
-
-# Limits
-
-- **Dependence on Q2.** The enrichment inherits every bias of the DE analysis (covariates, number of donors per cell
-  type).
-- **Threshold of the ORA.** ORA results depend on the DEG cut-off; GSEA does not, which is why both are reported.
-- **Redundancy of GO.** Even after merging similar terms, several GO terms can describe the same function, so one
-  biological signal can appear several times in the results.
-- **Annotation bias.** Well-studied genes belong to more gene sets and weigh more in the results.
-- **RNA is not activity.** A pathway shifted at the RNA level does not prove a change in protein activity.
-- **Medication.** Antipsychotics (SCZ) and lithium or mood stabilisers (BD) can change synaptic and metabolic genes on
-  their own. A pathway that differs between SCZ and BD may reflect the treatment rather than the disease.
-- **Almost all gene sets are shifted up.** Hypoxia, mTORC1 and stress pathways are up in most cell types. Part of
-  this may be technical, because agonal factors such as hypoxia strongly modify post-mortem expression profiles [14],
-  and stress signatures are shared by all brain disorders [7].
-- **Bulk vs single cell.** Most published studies used bulk tissue; a difference with them may come from cell
-  composition, not from expression within a cell type.
-- **Ancestry.** In Q2, the SCZ results do not hold in donors of African ancestry only; ancestry is unbalanced between
-  groups, and Q3 inherits this limit.
-- **Power.** A disease with fewer donors has fewer significant pathways: "specific" may mean "not detected". The direct
-  SCZ vs BD test limits this risk, but it has less power than the comparisons with controls, and a non-significant
-  direct test does not prove that the two diseases are identical.
-
-# List of figures
-
-All figures are saved as `.png` in `04_FIGURES/Q3_enrichment/`. Every table is saved in
-`03_RESULTS/Q3_enrichment/`.
-
-| Figure | File | What it shows | Why we need it |
-|--------|------|---------------|----------------|
-| — | `Q3_reasoning` | how the notebook answers Q3 | gives the logic before any result |
-| F01 | `Q3_F01_ORA_overview` | significant genes and functions found by ORA, per cell type | shows where ORA has something to say, and its limits |
-| F02 | `Q3_F02_ORA_GO_<family>` | GO functions over-represented among the significant genes, one panel per cell type | first answer to "which functions?", close to the Q2 genes |
-| F03 | `Q3_F03_ORA_<collection>_<family>` | same with Hallmark, Reactome and SynGO | checks that the GO results hold with other collections |
-| F04 | `Q3_F04_DEG_overlap` | share of significant genes common to SCZ and BD | the gene-level overlap that H1 compares with the pathway level |
-| F05 | `Q3_F05_GSEA_example` | one GSEA result in detail | lets the reader understand the NES and the leading edge, used in all the next figures |
-| F06 | `Q3_F06_GSEA_counts_<collection>` | number of gene sets shifted up or down, per cell type and disease | answers "where?": which cell types are the most affected at the level of functions |
-| F07 | `Q3_F07_NES_heatmap_<collection>` | the 30 gene sets significant in the most cell types, in SCZ and BD | answers "which functions?", and shows the shared ones |
-| F08 | `Q3_F08_shared_specific` | shared vs specific gene sets per cell type, and similarity of the whole profiles | answers "together or separately?" with the right test |
-| F09 | `Q3_F09_direct_SCZ_vs_BD` | direct SCZ vs BD comparison of the gene sets of F07 | names the functions that truly differ between the two diseases |
-| F10 | `Q3_F10_leading_edge_overlap` | overlap of the genes driving the shared pathways, observed vs chance | **direct test of H1**: same function, same genes? |
-| F11 | `Q3_F11_SynGO` | synaptic gene sets in SCZ, BD and SCZ vs BD | answers the synaptic part of the question |
-
-```{r figure-files}
-# Files actually created by this run
-sort(list.files(fig_dir, pattern = "^Q3_F.*\\.png$"))
-```
 
 # References
 
@@ -1075,23 +963,12 @@ sort(list.files(fig_dir, pattern = "^Q3_F.*\\.png$"))
    417–425.
 6. Koopmans F. et al. (2019). SynGO: an evidence-based, expert-curated knowledge base for the synapse. *Neuron*, 103,
    217–234.
-7. Lee D. et al. (2026). Single-cell atlas of transcriptomic vulnerability across brain disorders (PsychAD). *Nature*,
-   657, 988–1002. <https://doi.org/10.1038/s41586-025-09573-z>
-8. Trubetskoy V. et al. (2022). Mapping genomic loci implicates genes and synaptic biology in schizophrenia. *Nature*,
+7. Trubetskoy V. et al. (2022). Mapping genomic loci implicates genes and synaptic biology in schizophrenia. *Nature*,
    604, 502–508.
-9. Mullins N. et al. (2021). Genome-wide association study of more than 40,000 bipolar disorder cases provides new
+8. Mullins N. et al. (2021). Genome-wide association study of more than 40,000 bipolar disorder cases provides new
    insights into the underlying biology. *Nature Genetics*, 53, 817–829.
-10. Gandal M. J. et al. (2018). Shared molecular neuropathology across major psychiatric disorders parallels polygenic
-    overlap. *Science*, 359, 693–697.
-11. Lanz T. A. et al. (2019). Postmortem transcriptional profiling reveals widespread increase in inflammation in
-    schizophrenia: a comparison of prefrontal cortex, striatum, and hippocampus among matched tetrads of controls with
-    subjects diagnosed with schizophrenia, bipolar or major depressive disorder. *Translational Psychiatry*, 9, 151.
-12. Ruzicka W. B. et al. (2024). Single-cell multi-cohort dissection of the schizophrenia transcriptome. *Science*, 384,
-    eadg5136.
-13. Ling E. et al. (2024). A concerted neuron–astrocyte program declines in ageing and schizophrenia. *Nature*, 627,
-    604–611.
-14. Tomita H. et al. (2004). Effect of agonal and postmortem factors on gene expression profile: quality control in
-    microarray analyses of postmortem human brain. *Biological Psychiatry*, 55, 346–352.
+9. Gandal M. J. et al. (2018). Shared molecular neuropathology across major psychiatric disorders parallels polygenic
+   overlap. *Science*, 359, 693–697.
 
 # Session info
 

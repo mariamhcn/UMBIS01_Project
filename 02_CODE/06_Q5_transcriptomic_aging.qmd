@@ -26,8 +26,8 @@ Each step starts with a short explanation of **what we do and why**, then the co
 - an **"Interpretation"** box with the HBCC results.
 
 The notebook makes **4 figures** and one diagram, each one answering a part of the question; checks and intermediate results are
-tables. Figures are saved as `.png` in `04_FIGURES/Q5_aging/`. References are numbered in square brackets
-and listed at the end.
+tables. Figures are saved as `.png` in `04_FIGURES/Q5_aging/`, tables in
+`03_RESULTS/Q5_aging/`.
 :::
 
 # Overview
@@ -72,7 +72,7 @@ ask whether, in some cell types, patients have the transcriptomic profile of **o
   the genes changed by the disease (Q2) change in the same direction as the genes changed by age.
 
 **What we will not claim.** A profile that resembles ageing does not mean that the disease causes ageing: treatments,
-smoking, metabolic disorders and cause of death are other possible explanations, discussed as limits.
+smoking, metabolic disorders and cause of death are other possible explanations, discussed in the report.
 
 **Why signature scores.** Each hallmark is measured with `AddModuleScore()` [7], the Seurat function used in the
 practicals to score gene signatures. It gives one interpretable number for a named biological process, it corrects for
@@ -126,10 +126,6 @@ source("scripts/utils_aging_scores.R")
 p_reasoning <- plot_reasoning()
 p_reasoning
 ```
-
-**How the notebook answers Q5.** We first build an ageing ruler in healthy controls (Part A, steps A1 to A4), then
-measure the patients with it (Part A, steps A5 to A7), then check the result without chosen gene lists (Part B).
-Step 1 (donors and cell types) comes before Part A; the conclusion gathers all the answers.
 
 # Setup
 
@@ -421,7 +417,7 @@ scale. Summing nuclei gives slightly more weight to nuclei with many counts than
 this is the standard pseudobulk approach. The effect of age on every gene in controls, used in Part B, is computed in
 the same loop.
 
-```{r scoring, cache=TRUE, cache.extra=list(file.mtime(pseudobulk_path), file.mtime(geneset_dir), file.mtime(lifespan_path), analysis_units)}
+```{r scoring, cache=TRUE, cache.extra=list(file.mtime(pseudobulk_path), file.mtime(geneset_dir), file.mtime(lifespan_path), analysis_units, deparse(age_effects_in_controls))}
 donor_scores_list <- list()
 age_fits          <- list()   # effect of age on all genes in controls, per cell type (Part B)
 
@@ -533,7 +529,7 @@ age. Only cells with a star are used as ageing measures in the rest of the noteb
 - **Ten** cell types have no validated score and therefore no composite ageing score (EN_L3_5_IT_1, EN_L5_6_NP, EN_L6B,
   EN_L6_IT_1, EN_L6_IT_2, IN_LAMP5_LHX6, IN_PVALB, Endo, PC, VLMC). They are still analysed in Part B.
 - The lifespan signatures were built partly on HBCC controls [13], so their validation in our controls is not fully
-  independent (see Limits). The disease effect tested next does not have this problem.
+  independent. The disease effect tested next does not have this problem.
 :::
 
 ## Step A4 – The composite ageing score of each cell type
@@ -819,6 +815,12 @@ if (file.exists(de_path)) {
 if (!is.null(concordance) && nrow(concordance) > 0) mutate(concordance, across(c(rho, null_low, null_high), ~ round(.x, 3)))
 ```
 
+```{r save-concordance}
+# Written here too, because a cached chunk does not re-write its files when its cache is reused
+if (!is.null(concordance) && nrow(concordance) > 0)
+  write.csv(concordance, file.path(out_dir, "age_disease_concordance.csv"), row.names = FALSE)
+```
+
 ```{r fig-F04, fig.width=9, fig.height=8}
 if (!is.null(concordance) && nrow(concordance) > 0) {
   p_F04 <- concordance |>
@@ -925,6 +927,12 @@ if (file.exists(de_path)) {
 }
 ```
 
+```{r save-overlap}
+# Written here too, because a cached chunk does not re-write its files when its cache is reused
+if (!is.null(overlap) && nrow(overlap) > 0)
+  write.csv(overlap, file.path(out_dir, "age_disease_overlap_fisher.csv"), row.names = FALSE)
+```
+
 **Table – Overlap between age-associated and disease-associated genes.** `n_age`, `n_disease`: genes significant with
 age in controls and in the disease (Q2); `n_both`: genes significant in both; `expected_both`: number expected by
 chance; `odds_ratio` and `p_adj_fisher`: one-sided Fisher exact test; `pct_same_direction` and `p_adj_direction`:
@@ -937,7 +945,7 @@ a non-significant result then means "not testable", not "no overlap".
   ratio 2 to 17). The largest overlaps are in upper-layer neurons (EN_L2_3_IT in SCZ: 695 shared genes, 390 expected)
   and IN_SST (210 vs 103 in SCZ); in microglia, 48 shared genes in SCZ (13.5 expected) and 68 in BD (24.1 expected).
 - **The shared genes change in the same direction in 89 % to 100 % of cases**, significantly in 30 of the 32 testable
-  comparisons (the 2 others have only 5 shared genes), more than the 75 % reported in [5].
+  comparisons (the 2 others have only 5 shared genes).
 - Where few genes change with age (vascular cells, IN_LAMP5 subclasses, IN_ADARB2 in BD), the test has no power: "not
   testable", not "no overlap".
 - These counts back up B1. They do not replace it, because the Fisher test assumes that genes are independent, which
@@ -969,84 +977,9 @@ correlation does not reach significance. The profile is carried by the genes tha
 not by inflammation or senescence, and it is the same at every age: patients do not age faster. It is a resemblance
 between donors, not a proof of ageing; treatments, ancestry and the cause of death cannot be excluded.
 
-**In one sentence:** SCZ and BD share an older-looking expression profile in several neuronal and glial cell types,
-which looks like a head start on normal ageing rather than faster ageing or an inflammatory process.
-
 **Is H3 supported?** Partly. Patients do have an ageing-like profile, shared by the two disorders, as H3 predicts. But
 "accelerated" ageing in the strict sense, a gap that grows with age, is not found, although our power to detect it is
 limited (few donors over 60).
-
-**Our results in the light of the literature.** The closest study, in the orbitofrontal cortex, found that the
-transcriptomic effects of psychiatric disorders and of ageing converge, with most shared genes changed in the same
-direction [5]; we find the same convergence in the dorsolateral prefrontal cortex, cell type by cell type, with an even
-higher agreement of direction. At the scale of the whole brain, MRI studies find that the brain of patients looks older
-than their age in SCZ and, to a lesser extent, in BD [3], whereas epigenetic clocks find no accelerated ageing in the
-SCZ brain [4]: our results, an older-looking profile that does not grow with age, fit between these two views. In the
-same cortex, a program shared by neurons and astrocytes declines both with age and in SCZ [6]; we also find
-older-looking profiles in upper-layer neurons, and in astrocytes the lifespan genes are shifted, although the composite
-score is not.
-
-**Links with the other questions.**
-
-- **Q1**: only two subclasses change in proportion in Q1, microglia (fewer cells in SCZ and BD) and oligodendrocytes
-  (fewer in BD). Both also look older here (microglia in SCZ, oligodendrocytes in both diseases); but most of the older-looking cell types (upper-layer neurons,
-  interneurons, OPC) do not change in number. An ageing-like profile does not require a loss of cells, which justifies
-  analysing all subclasses.
-- **Q3**: GSEA finds inflammatory pathways shifted in glial cells in both disorders, whereas the inflammatory ageing
-  scores are not shifted here. GSEA can detect small coordinated shifts that an average score misses; in any case,
-  inflammation is not what makes patients look older.
-- **Q4**: ageing also alters communication between cells [1]. Q4 finds changes in the signalling between neurons and
-  the oligodendrocyte lineage, and weaker GABAergic signalling, which involve cell types that look older here (OPC,
-  oligodendrocytes, interneurons). Q4 is exploratory, so this link remains a hypothesis.
-
-# Limits
-
-- **Cross-sectional design.** Each donor is seen once: an ageing-like profile is inferred between donors, not followed
-  over time.
-- **Not a proof of ageing.** A profile that resembles ageing can have other causes; we only describe a resemblance.
-- **Treatments and metabolic disorders.** Antipsychotics, lithium and smoking change inflammation, metabolic and myelin
-  genes. Donors with metabolic disorders (for example diabetes) are kept, as in Lee et al. [8]; these disorders are more
-  frequent in patients (partly because of antipsychotics), and are themselves associated with accelerated ageing. We
-  did not repeat the analysis without these donors. In HBCC, diabetes is more frequent in SCZ (27 %) than in controls (7 %) and BD (9 %), and tardive dyskinesia (a
-  side effect of long antipsychotic treatment) concerns 24 % of SCZ donors (preprocessing, Table 1).
-- **Genetic ancestry.** Ancestry is strongly linked to the diagnosis (most BD donors are of European ancestry, most SCZ
-  donors of African ancestry). It is a covariate of every model, but a residual confounding cannot be excluded, mainly
-  for the direct SCZ vs BD comparison.
-- **No post-mortem interval.** The PMI is not available in the data and is not in the models.
-- **Few old donors.** Only 34 donors are 60 or older (15 controls, 13 SCZ, 6 BD): the effect of age is estimated mostly before 60, and the
-  slope model has little power.
-- **Survival bias and cause of death.** Patients die younger on average; the cause of death (for example suicide) can
-  affect the brain transcriptome.
-- **The composite ageing score covers only part of ageing.** Several hallmark signatures did not follow age in our
-  controls and were left out, possibly because they were built in other tissues or cell types, because senescence and
-  chronic inflammation mostly appear after 60–70 years (most of our controls are younger), or because of the limited
-  power of snRNA-seq data. The composite score therefore rests mostly on the lifespan signatures. When we find no shift
-  in senescence or inflammation, this means "not detected with these lists in these donors", not "absent".
-- **Lifespan signatures and our controls.** The lifespan atlas was built partly on HBCC controls [13], so these
-  signatures are not independent of our controls. Most composite ageing scores rest on these signatures: their validation in our controls is partly circular, but the disease
-  effect, measured in patients, is not.
-- **Power.** With few donors per group in some cell types, the absence of an effect is not evidence of no effect; the
-  direct SCZ vs BD test has even less power.
-- **Choice of signatures.** We kept a few well-established hallmarks; others (oxidative stress, NAD+ and sirtuins,
-  proteostasis and autophagy, nutrient sensing) were not tested.
-
-# List of figures
-
-Figures are saved as `.png` in `04_FIGURES/Q5_aging/`. Checks and intermediate results (donors, analysis units,
-coverage and overlap of the signatures, components of the composite score, apparent age gap, slope model, overlap of
-significant genes) are tables.
-
-| Figure | File | What it shows | Why we need it |
-|--------|------|---------------|----------------|
-| — | `Q5_reasoning` | how the notebook answers Q5 | gives the logic before any result |
-| F01 | `Q5_F01_validation_controls` | correlation of each score with age in controls | proves that our scores measure ageing |
-| F02 | `Q5_F02_composite_score` | composite ageing score of patients and controls at equal age | main result of Part A |
-| F03 | `Q5_F03_score_shifts` | shift of each score of the composite | which hallmark drives the effect |
-| F04 | `Q5_F04_age_disease_concordance` | concordance of the age and disease effects on all genes | confirmation without gene lists |
-
-```{r figure-files}
-sort(list.files(fig_dir, pattern = "^Q5_F.*\\.png$"))
-```
 
 # References
 
@@ -1069,16 +1002,16 @@ sort(list.files(fig_dir, pattern = "^Q5_F.*\\.png$"))
 9. Saul D. et al. (2022). A new gene set identifies senescent cells and predicts senescence-associated pathways across
    tissues. *Nature Communications*, 13, 4827.
 10. Liberzon A. et al. (2015). The Molecular Signatures Database hallmark gene set collection. *Cell Systems*, 1,
-    417–425.
+   417–425.
 11. Galatro T. F. et al. (2017). Transcriptomic analysis of purified human cortical microglia reveals age-associated
-    changes. *Nature Neuroscience*, 20, 1162–1171.
+   changes. *Nature Neuroscience*, 20, 1162–1171.
 12. The Gene Ontology Consortium (2023). The Gene Ontology knowledgebase in 2023. *Genetics*, 224, iyad031.
 13. Yang H., Clarence T., Scott M. R. et al. (2026). Lifespan single-cell transcriptomic atlas of the human prefrontal
-    cortex. *Nature*, 657, 1003–1015. doi:10.1038/s41586-026-10271-7 (preprint: medRxiv 10.1101/2024.11.06.24316592)
+   cortex. *Nature*, 657, 1003–1015. doi:10.1038/s41586-026-10271-7 (preprint: medRxiv 10.1101/2024.11.06.24316592)
 14. Ciernik L., Kraft A., Barkmann F., Yates J., Boeva V. (2026). Robust and efficient annotation of cell states
-    through gene signature scoring. *Genome Research*, 36, 630–644. doi:10.1101/gr.280926.125
+   through gene signature scoring. *Genome Research*, 36, 630–644. doi:10.1101/gr.280926.125
 15. Fieller E. C. (1954). Some problems in interval estimation. *Journal of the Royal Statistical Society B*, 16,
-    175–185.
+   175–185.
 
 # Session info
 
