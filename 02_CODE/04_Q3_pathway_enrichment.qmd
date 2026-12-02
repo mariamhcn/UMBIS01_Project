@@ -549,10 +549,19 @@ write.csv(gsea_counts, file.path(out_dir, "gsea_counts.csv"), row.names = FALSE)
 # Only the significant gene sets are saved: the table of all tested sets is too large to share
 gsea_significant <- filter(gsea_all, p.adjust < alpha)
 write.csv(gsea_significant, file.path(out_dir, "gsea_significant.csv"), row.names = FALSE)
+
+# Number of shifted gene sets per cell type (written here because the gsea chunk above is cached)
+gsea_counts <- gsea_all |>
+  group_by(collection, cell_type, disease) |>
+  summarise(n_tested = n(),
+            up       = sum(p.adjust < alpha & NES > 0),
+            down     = sum(p.adjust < alpha & NES < 0),
+            .groups  = "drop")
+write.csv(gsea_counts, file.path(out_dir, "gsea_counts.csv"), row.names = FALSE)
 ```
 
 The significant gene sets (every cell type and comparison, with NES, adjusted p-value and leading-edge genes) are saved
-in `gsea_significant.csv`.
+in `gsea_significant.csv`, and the number of shifted sets per cell type in `gsea_counts.csv`.
 
 ## Step B1 – How to read one GSEA result
 

@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
 
 <meta name="author" content="Ann-Solène Adelson">
-<meta name="dcterms.date" content="2026-12-01">
+<meta name="dcterms.date" content="2026-12-02">
 
 <title>Q3 – Do distinct transcriptional signatures converge on common pathways?</title>
 <style>
@@ -2412,7 +2412,7 @@ window.Quarto = {
     <div>
     <div class="quarto-title-meta-heading">Published</div>
     <div class="quarto-title-meta-contents">
-      <p class="date">December 1, 2026</p>
+      <p class="date">December 2, 2026</p>
     </div>
   </div>
   
@@ -3695,10 +3695,19 @@ Figure 3
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Only the significant gene sets are saved: the table of all tested sets is too large to share</span></span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>gsea_significant <span class="ot">&lt;-</span> <span class="fu">filter</span>(gsea_all, p.adjust <span class="sc">&lt;</span> alpha)</span>
-<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="fu">write.csv</span>(gsea_significant, <span class="fu">file.path</span>(out_dir, <span class="st">&quot;gsea_significant.csv&quot;</span>), <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a><span class="fu">write.csv</span>(gsea_significant, <span class="fu">file.path</span>(out_dir, <span class="st">&quot;gsea_significant.csv&quot;</span>), <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span>
+<span id="cb13-4"><a href="#cb13-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb13-5"><a href="#cb13-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Number of shifted gene sets per cell type (written here because the gsea chunk above is cached)</span></span>
+<span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>gsea_counts <span class="ot">&lt;-</span> gsea_all <span class="sc">|&gt;</span></span>
+<span id="cb13-7"><a href="#cb13-7" aria-hidden="true" tabindex="-1"></a>  <span class="fu">group_by</span>(collection, cell_type, disease) <span class="sc">|&gt;</span></span>
+<span id="cb13-8"><a href="#cb13-8" aria-hidden="true" tabindex="-1"></a>  <span class="fu">summarise</span>(<span class="at">n_tested =</span> <span class="fu">n</span>(),</span>
+<span id="cb13-9"><a href="#cb13-9" aria-hidden="true" tabindex="-1"></a>            <span class="at">up       =</span> <span class="fu">sum</span>(p.adjust <span class="sc">&lt;</span> alpha <span class="sc">&amp;</span> NES <span class="sc">&gt;</span> <span class="dv">0</span>),</span>
+<span id="cb13-10"><a href="#cb13-10" aria-hidden="true" tabindex="-1"></a>            <span class="at">down     =</span> <span class="fu">sum</span>(p.adjust <span class="sc">&lt;</span> alpha <span class="sc">&amp;</span> NES <span class="sc">&lt;</span> <span class="dv">0</span>),</span>
+<span id="cb13-11"><a href="#cb13-11" aria-hidden="true" tabindex="-1"></a>            <span class="at">.groups  =</span> <span class="st">&quot;drop&quot;</span>)</span>
+<span id="cb13-12"><a href="#cb13-12" aria-hidden="true" tabindex="-1"></a><span class="fu">write.csv</span>(gsea_counts, <span class="fu">file.path</span>(out_dir, <span class="st">&quot;gsea_counts.csv&quot;</span>), <span class="at">row.names =</span> <span class="cn">FALSE</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<p>The significant gene sets (every cell type and comparison, with NES, adjusted p-value and leading-edge genes) are saved in <code>gsea_significant.csv</code>.</p>
+<p>The significant gene sets (every cell type and comparison, with NES, adjusted p-value and leading-edge genes) are saved in <code>gsea_significant.csv</code>, and the number of shifted sets per cell type in <code>gsea_counts.csv</code>.</p>
 <section id="step-b1-how-to-read-one-gsea-result" class="level2">
 <h2 class="anchored" data-anchor-id="step-b1-how-to-read-one-gsea-result">Step B1 – How to read one GSEA result</h2>
 <p><strong>What we do and why.</strong> Before looking at summaries, we look at one result in detail, to see what the NES and the leading edge are. We take a result that matters for the rest of the notebook: the <strong>interferon gamma response in microglia, in SCZ</strong> (shifted in the same direction in SCZ and BD, in a cell type central to the project).</p>
