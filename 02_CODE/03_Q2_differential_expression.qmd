@@ -1,0 +1,1033 @@
+---
+title: "Q2 - Which genes change in schizophrenia and bipolar disorder?"
+subtitle: "Donor-level pseudobulk differential expression and cross-disorder signatures"
+author: "Mariam H."
+format:
+  html:
+    toc: true
+    toc-depth: 2
+    toc-location: left
+    number-sections: false
+    code-fold: show
+    code-copy: true
+    df-print: kable
+    fig-align: center
+    embed-resources: true
+params:
+  recompute_de: true
+execute:
+  echo: true
+  warning: false
+  message: false
+  error: false
+  cache: false
+  freeze: false
+---
+
+::: {.callout-note title="How to read this notebook"}
+This notebook documents the differential expression analysis (Q2) of the PsychAD HBCC cohort.
+
+Each section briefly explains the objectives, followed by the R code and its outputs with an interpretation based on obtained results.
+
+Methodological decisions and limitations are discussed where relevant.
+
+The preprocessing notebook provides raw pseudobulk counts and donor metadata. This notebook fits differential expression models from these inputs and exports gene-level statistics for Q3 and Q5.
+
+Cited references are listed at the end.
+:::
+
+# Overview
+
+Schizophrenia (SCZ) and bipolar disorder (BD) share some cortical transcriptional alterations [1], while single-nucleus studies have highlighted cell-subclass-specific changes in schizophrenia, particularly in excitatory neurons [2]. The PsychAD atlas provides a cell-resolved framework for investigating shared and distinct transcriptomic vulnerabilities across brain disorders [3, 4].
+
+We investigate whether SCZ and BD exhibit shared or distinct cell-type-specific transcriptional alterations in the dorsolateral prefrontal cortex (DLPFC).
+
+**Relationship to H1 :** Q2 assesses the extent of gene-level overlap and divergence. Q3 tests whether distinct gene signatures converge on common biological pathways.
+
+Using single-nucleus RNA-seq data from the HBCC cohort of the PsychAD atlas, we address three complementary questions :
+
+- Which genes are differentially expressed in each disorder relative to controls ?
+- To what extent are transcriptional alterations shared between SCZ and BD across cell subclasses ?
+- Which genes show evidence of differential expression directly between the two disorders ?
+
+Differential expression is assessed using donor-level pseudobulk models to account for biological replication [5]. Cell subclasses and genes selected for detailed visualisation are identified from the results provided by the analysis.
+
+These gene-level results provide the basis for the subsequent pathway enrichment analysis (Q3).
+
+
+## Plan
+
+The diagram summarises the analytical stages and the evidence provided by each of the three main figures.
+
+```{mermaid}
+%%| label: fig-q2-plan
+%%| fig-cap: "Analytical workflow for Q2, from donor-level pseudobulk counts to gene-level cross-disorder signatures and downstream analyses."
+%%{init: {'theme':'base','themeVariables':{'fontFamily':'Arial','primaryTextColor':'#29233b','lineColor':'#77718b'}}}%%
+flowchart TB
+  I["Input · HBCC pseudobulk raw counts + donor metadata"] --> A["A · Donor-level differential expression<br/>Eligibility, covariates, DESeq2<br/>Three contrasts in each eligible subclass"]
+  A --> B["B · Which genes change?<br/>DEG counts, data-driven selection<br/>F01 · Named-gene volcano plots"]
+  A --> C["C · Shared or distinct alterations?<br/>F02 · Shared DEGs and effect correlation<br/>F03 · Three-contrast gene heatmap"]
+  B --> D["D · Integrate findings and export<br/>Complete gene statistics · Q3 and Q5"]
+  C --> D
+  classDef input fill:#f3f5f8,stroke:#7d8798,stroke-width:1px;
+  classDef stage fill:#eee6f6,stroke:#745396,stroke-width:1.5px;
+  classDef output fill:#e7edf8,stroke:#526b9d,stroke-width:1.5px;
+  class I input;
+  class A,B,C stage;
+  class D output;
+```
+
+
+# Setup and parameters
+
+## Packages and functions
+
+```{r setup}
+
+suppressPackageStartupMessages({
+  library(Matrix)
+  library(ggplot2)
+  library(knitr)
+  library(here)
+  library(patchwork)
+  library(ggrepel)})
+
+source("scripts/utils_figures.R")
+source("scripts/q2_gene_figures.R")
+
+set.seed(28)
+
+```
+
+## Analysis parameters
+
+| Decision | Justification |
+|---|---|
+| ≥ 20 nuclei per donor x subclass | Limit sparse pseudobulk profiles |
+| ≥ 10 donors per diagnostic group | Ensure a minimum level of biological replication |
+| Gene total count ≥ 10 within each subclass | Remove very low-count genes |
+| Ancestry categories with fewer than 10 donors pooled | Limit sparsely represented factor levels |
+| Adjustment for age, sex and genetic ancestry | Account for measured donor-level covariates |
+| Three diagnostic contrasts | Assess disease-associated changes and direct differences between disorders |
+| BH-adjusted p-value < 0.05 | Control the false discovery rate within each subclass and contrast |
+
+
+```{r parameters}
+
+pb_path <- "../01_DATA/processed/pseudobulk_HBCC_224donors.rds" #input
+
+#Outputs parameters
+out_dir <- "../03_RESULTS/Q2_differential_expression"
+fig_dir <- "../04_FIGURES/Q2_differential_expression"
+de_path <- "../01_DATA/processed/de_results_all.csv"
+
+#Statistical parameters
+alpha <- 0.05
+min_nuclei <- 20
+min_donors_per_group <- 10
+min_total_counts <- 10
+rare_ancestry_min_donors <- 10
+
+#Visualisation parameters
+min_label_base_mean <- 10
+n_labels_each_direction <- 4
+n_heatmap_per_category <- 3
+
+#Create output directories (if they don't exist yet)
+for (d in c(out_dir, fig_dir, dirname(de_path))) {dir.create(d, recursive = TRUE, showWarnings = FALSE)}
+
+```
+
+
+
+# Part A - Donor-level differential expression
+
+## A1. Check the pseudobulk profiles
+
+During preprocessing, raw gene counts were summed separately for each donor and cell subclass to generate pseudobulk profiles.
+
+This approach accounts for biological replication at the donor level and avoids treating nuclei from the same donor as independent observations.
+
+Before differential expression analysis, we verify the integrity of the count matrix, its alignment with sample metadata and the consistency of donor-level covariates.
+
+
+```{r load_pseudobulk}
+
+if (!file.exists(pb_path)) {stop("Missing input : ", pb_path, "Run the preprocessing notebook first.")}
+
+pb <- readRDS(pb_path)
+
+stopifnot(is.list(pb), all(c("counts", "description") %in% names(pb)))
+
+counts <- pb$counts
+meta <- pb$description
+
+q2_require_columns(meta, c("column", "donor", "subclass", "n_nuclei", "group", "age", "sex", "ancestry"), "Pseudobulk metadata")
+
+```
+
+```{r check_inputs}
+
+stopifnot(inherits(counts, "Matrix") || is.matrix(counts))
+
+#Check sample identifiers and metadata alignment
+stopifnot(!is.null(colnames(counts)), !is.null(rownames(counts)), identical(colnames(counts), as.character(meta$column)),
+          !anyNA(meta[, c("column", "donor", "subclass", "group")]), !anyDuplicated(meta$column), !anyDuplicated(meta[, c("donor", "subclass")]),
+          !anyDuplicated(rownames(counts)), !anyNA(rownames(counts)))
+
+# DESeq2 requires non-negative integer counts
+raw_values <- if (inherits(counts, "sparseMatrix")) {counts@x} else {as.vector(counts)}
+
+stopifnot(all(is.finite(raw_values)), all(raw_values >= 0), all(raw_values == floor(raw_values)))
+stopifnot(all(is.finite(meta$n_nuclei)), all(meta$n_nuclei >= 0), setequal(unique(as.character(meta$group)), c("Control", "SCZ", "BD")))
+
+rm(raw_values)
+
+```
+
+```{r donor_metadata}
+
+#Donor-level covariates must be consistent across subclasses
+meta$age <- as.numeric(as.character(meta$age))
+meta$donor <- as.character(meta$donor)
+
+by_donor <- split(meta[, c("group", "age", "sex", "ancestry")], meta$donor)
+
+consistent <- vapply(by_donor, function(x) {all(vapply(x, function(col) {length(unique(col)) == 1L}, logical(1)))}, logical(1))
+
+if (!all(consistent)) {
+  stop("Conflicting metadata for donor(s): ", paste(names(consistent)[!consistent], collapse = ", "))}
+
+donors <- meta[!duplicated(meta$donor), c("donor", "group", "age", "sex", "ancestry")]
+
+stopifnot(!anyNA(donors), all(is.finite(donors$age)))
+
+knitr::kable(as.data.frame(table(donors$group)), col.names = c("Diagnosis", "Independent donors"))
+
+cat("Genes :", nrow(counts), "\n")
+cat("Pseudobulk profiles :", ncol(counts), "\n")
+cat("Independent donors :", nrow(donors), "\n")
+
+```
+::: {.callout-tip title="Interpretation"}
+
+The initial dataset comprises 34 176 genes and 6 048 pseudobulk profiles from 224 independent donors. As donors contribute to multiple cell subclasses, differential expression is performed separately within each subclass to preserve donor-level biological replication.
+
+:::
+
+
+## A2. Retain sufficiently represented subclasses
+
+Pseudobulk profiles containing fewer than 20 nuclei are excluded to limit sparsity and poorly represented samples.
+
+A cell subclass is retained only if at least ten independent donors are available in each diagnostic group after filtering.
+
+These criteria ensure a minimum level of biological replication for all three diagnostic contrasts.
+
+
+```{r eligibility}
+
+meta_ok <- meta[meta$n_nuclei >= min_nuclei, , drop = FALSE]
+donor_counts <- with(meta_ok, table(subclass, factor(group, levels = c("Control", "SCZ", "BD"))))
+eligible <- rownames(donor_counts)[apply(donor_counts, 1, min) >= min_donors_per_group]
+
+if (!length(eligible)) {
+  stop("No subclass meets the donor eligibility criteria")}
+
+eligible <- order_cell_types(eligible)
+
+meta_q2 <- meta_ok[meta_ok$subclass %in% eligible, , drop = FALSE]
+
+knitr::kable(data.frame(Eligible_subclasses = length(eligible), Retained_profiles = nrow(meta_q2), Distinct_donors = length(unique(meta_q2$donor))))
+knitr::kable(as.data.frame.matrix(donor_counts[eligible, , drop = FALSE]), caption = "Number of eligible donors per cell subclass and diagnosis")
+
+```
+
+
+::: {.callout-tip title="Interpretation"}
+
+Donor representation varies substantially across cell subclasses, ranging from 100 eligible donors in EN_L6_IT_2 to 219 in oligodendrocytes.
+
+Differences in sample availability may influence statistical power and should be considered when comparing DEG counts across cell subclasses.
+
+:::
+
+
+## A3. Check confounding and model identifiability
+
+Donor-level characteristics may influence gene expression independently of diagnosis.
+
+We examine the distribution of genetic ancestry across diagnostic groups and include age, sex and genetic ancestry as covariates in the differential expression model.
+
+Ancestry categories represented by fewer than ten donors in the cohort are pooled into an "Other" category to limit sparsely represented factor levels.
+
+```{r covariate_distribution}
+
+ancestry_by_group <- with(donors, table(ancestry, group))
+
+knitr::kable(as.data.frame.matrix(ancestry_by_group), caption = "Distribution of genetic ancestry across diagnostic groups")
+
+```
+
+::: {.callout-tip title="Interpretation"}
+
+Genetic ancestry is importantly imbalanced across diagnostic groups. European ancestry accounts for 83.3% of BD donors, whereas African ancestry accounts for 65.3% of SCZ donors and 57.9% of controls.
+
+Although genetic ancestry is included as a covariate, limited overlap between diagnostic groups may result in residual confounding, particularly in the direct SCZ versus BD comparison.
+
+:::
+
+```{r model_design}
+
+#Define rare ancestry categories at the cohort level
+ancestry_counts <- table(donors$ancestry)
+
+rare <- names(ancestry_counts)[ancestry_counts < rare_ancestry_min_donors]
+
+meta_q2$ancestry_model <- as.character(meta_q2$ancestry)
+meta_q2$ancestry_model[meta_q2$ancestry_model %in% rare] <- "Other"
+
+model_formula <- ~ age + sex + ancestry_model + group
+
+contrasts <- list(SCZ_vs_CTRL = c("group", "SCZ", "Control"), BD_vs_CTRL  = c("group", "BD", "Control"), SCZ_vs_BD   = c("group", "SCZ", "BD"))
+
+```
+
+```{r model_rank}
+
+rank_check <- lapply(eligible, function(ct) {
+
+  m <- meta_q2[meta_q2$subclass == ct, , drop = FALSE]
+  m$group <- factor(m$group, levels = c("Control", "SCZ", "BD"))
+  m$sex <- droplevels(factor(m$sex))
+  m$ancestry_model <- droplevels(factor(m$ancestry_model))
+
+  if (nlevels(m$sex) < 2L ||
+      nlevels(m$ancestry_model) < 2L) {
+    stop("Insufficient covariate levels in subclass : ", ct)}
+
+  x <- model.matrix(model_formula, data = m)
+
+  data.frame(cell_type = ct, n_donors = nrow(m), n_parameters = ncol(x), full_rank = qr(x)$rank == ncol(x), residual_df = nrow(x) - ncol(x))})
+
+rank_check <- do.call(rbind, rank_check)
+
+knitr::kable(rank_check)
+
+```
+
+::: {.callout-tip title="Interpretation"}
+
+The displayed design matrices are full rank, with eight model coefficients and positive residual degrees of freedom, supporting the statistical identifiability of the included covariates and diagnostic effects.
+
+:::
+
+
+## A4. Fit DESeq2 independently in each cell subclass
+
+Differential expression is assessed using DESeq2 [6], which models raw gene counts with a negative binomial distribution and accounts for differences in library size and biological dispersion.
+
+Within each eligible cell subclass, genes with fewer than ten total counts across retained donors are excluded.
+
+One model is fitted per subclass, from which three diagnostic contrasts are extracted :
+
+- SCZ versus controls.
+- BD versus controls.
+- SCZ versus BD.
+
+Statistical significance is assessed using Wald tests followed by Benjamini–Hochberg correction within each subclass and contrast (FDR < 0.05).
+
+All retained genes and their associated statistics are preserved for subsequent cross-disorder comparisons and pathway enrichment.
+
+
+```{r DESeq2_one_subclass}
+
+fit_one_subclass <- function(cell_type) {
+
+  m <- meta_q2[meta_q2$subclass == cell_type, , drop = FALSE]
+  m$group <- factor(m$group, levels = c("Control", "SCZ", "BD"))
+  m$sex <- droplevels(factor(m$sex))
+  m$ancestry_model <- droplevels(factor(m$ancestry_model))
+
+  rownames(m) <- m$column
+
+  #Retain sufficiently expressed genes
+  y <- counts[, m$column, drop = FALSE]
+  y <- as.matrix(y[Matrix::rowSums(y) >= min_total_counts, , drop = FALSE])
+
+  storage.mode(y) <- "integer"
+
+  stopifnot(nrow(y) > 0, identical(colnames(y), rownames(m)))
+
+  #Fit one adjusted model per cell subclass
+  dds <- DESeq2::DESeqDataSetFromMatrix(countData = y, colData = m[, c("age", "sex", "ancestry_model", "group")], design = model_formula)
+  dds <- DESeq2::DESeq(dds, quiet = TRUE)
+
+  # Extract the three diagnostic contrasts
+  output <- lapply(names(contrasts), function(nm) {
+    r <- DESeq2::results(dds, contrast = contrasts[[nm]], alpha = alpha)
+    data.frame(cell_type = cell_type, contrast = nm, gene = rownames(r), as.data.frame(r), check.names = FALSE)})
+  names(output) <- names(contrasts)
+  output}
+
+```
+
+### Run differential expression across eligible subclasses
+
+The differential expression procedure is repeated for all eligible cell subclasses.
+
+Complete gene-level results are progressively written to a temporary file to limit memory usage. Differential expression counts and cross-disorder summaries are computed from the same fitted models.
+
+
+```{r fit_all_subclasses}
+#| warning: true
+#| message: true
+#| cache: false
+
+model_temp <- tempfile(
+  pattern = "Q2_DE_",
+  tmpdir = dirname(de_path),
+  fileext = ".partial.csv"
+)
+
+# Optional rendering from validated differential expression results
+if (!params$recompute_de) {
+  stopifnot(file.exists(de_path))
+  stopifnot(file.copy(de_path, model_temp))
+  
+  saved_de <- q2_read_de(model_temp)
+  saved_by_subclass <- split(saved_de, saved_de$cell_type)
+  
+  stopifnot(setequal(names(saved_by_subclass), eligible))
+}
+
+# Obtain gene-level statistics and compute summaries
+results <- lapply(eligible, function(ct) {
+
+  if (params$recompute_de) {
+
+    message("Fitting DESeq2: ", ct)
+    model_tables <- fit_one_subclass(ct)
+
+    de <- do.call(rbind, model_tables)
+    append_file <- file.exists(model_temp)
+
+    utils::write.table(
+      de, model_temp, sep = ",", quote = TRUE, na = "",
+      row.names = FALSE, col.names = !append_file,
+      append = append_file
+    )
+
+  } else {
+
+    de <- saved_by_subclass[[ct]]
+    model_tables <- split(de, de$contrast)
+    
+  }
+
+  paired <- q2_pair_genes(model_tables, alpha)
+
+  list(
+    de = do.call(rbind, lapply(
+      model_tables, q2_summarise_de, alpha = alpha
+    )),
+    shared = q2_summarise_shared(paired, ct, alpha),
+    n_written = nrow(de)
+  )
+})
+
+summary_rows <- lapply(results, function(x) x$de)
+shared_rows <- lapply(results, function(x) x$shared)
+n_written <- sum(vapply(results, function(x) x$n_written, numeric(1)))
+
+if (!params$recompute_de) {
+  rm(saved_de, saved_by_subclass)
+  invisible(gc())
+}
+```
+
+## A5. Validate differential expression results
+
+Before interpreting the results, we verify that all eligible cell subclasses and diagnostic contrasts have been analysed and that the complete gene-level statistics are available.
+
+We distinguish the number of retained genes, genes with available adjusted p-values and significant differentially expressed genes.
+
+```{r validate_model_run}
+
+deg_summary <- do.call(rbind, summary_rows)
+shared_summary <- do.call(rbind, shared_rows)
+
+rownames(deg_summary) <- NULL
+rownames(shared_summary) <- NULL
+
+deg_summary$n_DEG <- deg_summary$up + deg_summary$down
+
+#Verify that every retained gene belongs to one category
+category_columns <- c("shared_concordant", "shared_opposite", "SCZ_significant_only", "BD_significant_only", "neither_significant", "not_comparable")
+stopifnot(all(rowSums(shared_summary[, category_columns]) == shared_summary$genes_retained))
+
+#Check that all expected comparisons were performed
+comparison_check <- with(deg_summary, table(factor(cell_type, levels = eligible), factor(contrast, levels = names(contrasts))))
+stopifnot(nrow(deg_summary) == length(eligible) * length(contrasts), all(comparison_check == 1L), nrow(shared_summary) == length(eligible),
+          n_written > 0L, n_written == sum(deg_summary$genes_retained), file.exists(model_temp))
+
+#Check the expected gene-level output structure
+expected_columns <- c("cell_type", "contrast", "gene", "baseMean", "log2FoldChange", "lfcSE", "stat", "pvalue", "padj")
+
+# Validate gene-level statistics
+de_results <- q2_read_de(model_temp)
+
+q2_validate_de(
+  de_results, deg_summary, eligible,
+  names(contrasts), alpha
+)
+
+# Protect the canonical export
+if (file.exists(de_path)) {
+  canonical_md5 <- unname(tools::md5sum(de_path))
+
+  if (params$recompute_de) {
+    existing_de <- q2_read_de(de_path)
+
+    stopifnot(
+      q2_compare_de(
+        existing_de, de_results, alpha = alpha
+      )$equivalent
+    )
+
+    rm(existing_de)
+
+  } else {
+    stopifnot(identical(
+      canonical_md5,
+      unname(tools::md5sum(model_temp))
+    ))
+  }
+}
+
+utils::write.csv(deg_summary, file.path(out_dir, "Q2_DEG_summary.csv"), row.names = FALSE)
+utils::write.csv(shared_summary, file.path(out_dir, "Q2_shared_signatures.csv"), row.names = FALSE)
+knitr::kable(data.frame(Fitted_models = length(eligible), Diagnostic_comparisons = nrow(deg_summary), Gene_level_records = n_written))
+
+```
+
+::: {.callout-tip title="Interpretation"}
+
+A total of 23 cell subclasses met the eligibility criteria, resulting in 23 fitted DESeq2 models and 69 diagnostic comparisons.
+
+The analysis generated 2 218 101 gene level records, providing a basis for the comparison of transcriptional signatures and pathway enrichment analysis.
+
+:::
+
+# Part B - Move from cell populations to named genes
+
+## B1. Overview of differential expression across cell subclasses
+
+We first summarize differential expression across all eligible cell subclasses and diagnostic contrasts.
+
+For gene-level visualisation, we select the cell subclass with the largest number of significant differentially expressed genes in each case control comparison.
+
+This descriptive selection highlights contrasts with substantial statistical evidence without assuming that DEG counts directly reflect the magnitude or biological severity of disease effects.
+
+
+```{r DEG_overview}
+
+#Rank subclasses in each diagnostic contrast
+ranked_de <- deg_summary[order(deg_summary$contrast, -deg_summary$n_DEG, deg_summary$cell_type), ]
+#Display the three largest DEG counts for each contrast
+top_de <- do.call(rbind, lapply(split(ranked_de, ranked_de$contrast), head, n = 3))
+
+knitr::kable(top_de[, c("cell_type", "contrast", "genes_with_padj", "up", "down", "n_DEG")], row.names = FALSE, caption = "Largest DEG counts within each diagnostic contrast")
+
+```
+
+::: {.callout-tip title="Interpretation"}
+
+SCZ associated transcriptional alterations are particularly prominent in EN_L2_3_IT excitatory neurons (2 455 DEGs), followed by endothelial cells (1 116 DEGs).
+
+In contrast, astrocytes exhibit the largest number of DEGs in BD (1 103), predominantly with increased expression (893 upregulated and 210 downregulated genes).
+
+These results reveal heterogeneous transcriptional responses across neuronal, glial and vascular populations, suggesting that the two disorders differ in the cellular distribution of their molecular alterations.
+
+:::
+
+
+```{r select_focus}
+
+#Select one subclass per case control contrast
+case_control <- c("SCZ_vs_CTRL", "BD_vs_CTRL")
+
+focus <- do.call(rbind, lapply(case_control, function(nm) {d <- ranked_de[ranked_de$contrast == nm & ranked_de$n_DEG > 0, ]
+  head(d, 1)}))
+
+knitr::kable(focus[, c("cell_type", "contrast", "n_DEG")], row.names = FALSE, caption = "Comparisons selected for gene-level visualisation")
+
+```
+
+::: {.callout-tip title="Interpretation"}
+
+EN_L2_3_IT neurons and astrocytes were selected for detailed gene level investigation based on their respective DEG counts in SCZ and BD.
+
+This selection provides representative examples of neuronal and glial transcriptional alterations without restricting the differential expression analysis to these populations.
+
+:::
+
+```{r}
+#| output: true
+
+stopifnot(nrow(de_results) == n_written)
+
+#Retain selected subclass contrast combinations
+focus_results <- lapply(seq_len(nrow(focus)), function(i) {subset(de_results, cell_type == focus$cell_type[i] & contrast == focus$contrast[i])})
+
+```
+
+## B2. Volcano plot : which genes changes, in which direction ?
+
+Volcano plots display the direction and magnitude of estimated gene expression changes alongside statistical significance.
+
+For each selected comparison, significant genes are ranked by adjusted p-value and annotated separately for positive and negative log2 fold changes.
+
+
+```{r fig_gene_volcano}
+#| fig-width: 12
+#| fig-height: 5.5
+#| fig-cap: "Gene-level differential expression in selected cell subclasses - Positive log2FC indicates higher expression in cases relative to controls"
+
+contrast_labels <- c(SCZ_vs_CTRL = "SCZ vs controls", BD_vs_CTRL = "BD vs controls")
+if (length(focus_results)) {volcanoes <- lapply(focus_results, function(d) {
+  q2_volcano(d, title = paste(unique(d$cell_type), contrast_labels[unique(d$contrast)], sep = "\n"),
+             alpha = alpha,
+             n_each = n_labels_each_direction,
+             min_base_mean = min_label_base_mean)})
+p_volcano <- patchwork::wrap_plots(volcanoes, nrow = 1)
+q2_save_plot(p_volcano, "Q2_F01_named_volcano", fig_dir, width = 12, height = 5.5)
+print(p_volcano)
+} else {cat("No significant case-control comparison was identified")}
+
+```
+::: {.callout-note title="How to read the figure"}
+
+- Each point represents a gene.
+- The x-axis represents the estimated log2 fold change. Positive values indicate higher expression in cases, whereas negative values indicate lower expression.
+- The y-axis represents −log10 (BH-adjusted p-value). Higher values indicate stronger statistical evidence.
+- Orange and purple points represent significantly upregulated and downregulated genes, respectively.
+- The horizontal dashed line indicates the FDR threshold of 0.05.
+- Selected significant genes are labelled according to their adjusted p-values and mean normalised expression.
+  
+:::
+
+
+::: {.callout-tip title="Interpretation"}
+
+EN_L2_3_IT neurons exhibit a broad transcriptional response in SCZ, involving increased and decreased gene expression, with a predominance of downregulated genes.
+
+In BD astrocytes, significant changes are predominantly positive, indicating a different distribution of disease associated transcriptional effects.
+
+The volcano plots also reveal substantial heterogeneity in effect sizes, highlighting individual genes for biological investigation beyond the overall number of DEGs.
+
+:::
+
+## B3. Characterize the highlighted differentially expressed genes
+
+To support biological interpretation, we report the genes annotated in the volcano plots together with their mean normalised expression, estimated log2 fold change, standard error and adjusted p-value.
+
+These genes provide representative examples of statistically supported transcriptional alterations rather than an exhaustive list of biologically important genes.
+
+
+```{r named_DEGs}
+
+gene_columns <- c("cell_type", "contrast", "gene", "baseMean", "log2FoldChange", "lfcSE", "padj")
+
+selected_tables <- lapply(focus_results, function(d) {
+  labels <- q2_label_genes(d, alpha = alpha, n_each = n_labels_each_direction, min_base_mean = min_label_base_mean)
+  d[match(labels, d$gene), gene_columns, drop = FALSE]})
+
+selected_genes <- if (length(selected_tables)) {do.call(rbind, selected_tables)} else {de_results[FALSE, gene_columns]}
+selected_genes$direction <- ifelse(selected_genes$log2FoldChange > 0, "Up", "Down")
+
+display_genes <- selected_genes
+
+display_genes$padj <- formatC(display_genes$padj, format = "e", digits = 2)
+
+utils::write.csv(selected_genes, file.path(out_dir, "Q2_named_genes.csv"), row.names = FALSE)
+
+if (nrow(selected_genes)) {knitr::kable(display_genes, digits = 3, row.names = FALSE, caption = "Differentially expressed genes highlighted in the volcano plots")} else {cat("No genes met the annotation criteria")}
+
+```
+
+
+::: {.callout-tip title="Interpretation"}
+
+Among the ***highlighted neuronal DEGs***, **PELI2** (log2FC = +0.790) encodes an E3 ubiquitin ligase involved in the regulation of innate immune signalling [7].
+
+**SLC26A11** (log2FC = +0.324) encodes an anion transporter, providing a potential link with altered intracellular ionic homeostasis [8].
+
+These changes suggest that SCZ associated transcriptional alterations in excitatory neurons may involve immune related regulatory processes and ion transport.
+
+
+Among the ***highlighted astrocytic DEGs***, **BCYRN1** (log2FC = +1.943) is a brain associated non-coding RNA [9].
+
+**PRDX6** (log2FC = -0.379), which encodes an antioxidant enzyme involved in cellular redox regulation and phospholipid metabolism, exhibits reduced expression [10].
+
+These findings identify RNA regulation and oxidative homeostasis as potential processes of interest in BD astrocytes.
+
+Further functional analyses are required to determine whether these gene-level alterations reflect broader disruptions of astrocytic homeostasis.
+
+:::
+
+
+# Part C - Shared and distinct gene-level signatures
+
+## C1. Cross-disorder transcriptional concordance
+
+To investigate whether SCZ and BD share transcriptional alterations, we compare their case-control effects within each eligible cell subclass.
+
+Two measures are distinguished :
+
+- Shared concordant DEGs : genes significant in both case-control contrasts with the same direction of change.
+- Global effect concordance : Spearman correlation between SCZ and BD log2 fold changes across all genes with finite effect estimates, regardless of statistical significance.
+
+These measures capture different aspects of transcriptional similarity.
+
+
+```{r gene_concordance}
+
+concordance_columns <- c("cell_type", "shared_concordant", "shared_opposite", "SCZ_significant_only", "BD_significant_only", "direct_SCZ_BD_DEGs", "spearman_all_finite")
+
+knitr::kable(shared_summary[, concordance_columns], digits = 3,
+             col.names = c("Subclass", "Shared (same)", "Shared (opposite)",
+                           "SCZ only", "BD only", "SCZ vs BD", "Spearman ρ"),
+             row.names = FALSE, caption = "Cross-disorder transcriptional signatures")
+
+```
+
+::: {.callout-tip title="Interpretation"}
+
+Shared transcriptional alterations are observed across multiple cell subclasses, with particularly large numbers of concordant DEGs in EN_L2_3_IT neurons (192), astrocytes (183) and pericytes (144).
+
+Among genes significant in both disorders, concordant effects strongly predominate over opposite effects.
+
+Many genes only reach significance in one case control contrast, indicating heterogeneous patterns of statistical evidence across the two disorders.
+
+:::
+
+
+```{r fig_cross_disease}
+#| fig-width: 10
+#| fig-height: 7
+#| fig-cap: "Shared concordant DEGs and global correlation of case-control expression effects across eligible cell subclasses"
+
+plot_shared <- shared_summary
+plot_shared$cell_type <- factor(plot_shared$cell_type, levels = rev(order_cell_types(as.character(plot_shared$cell_type))))
+
+p_overlap <- ggplot2::ggplot(plot_shared, ggplot2::aes(shared_concordant, cell_type)) +
+  ggplot2::geom_col(fill = "#D46A00", width = 0.7) +
+  ggplot2::labs(x = "Shared concordant DEGs", y = NULL) +
+  theme_project(10)
+
+p_rho <- ggplot2::ggplot(plot_shared, ggplot2::aes(spearman_all_finite, cell_type)) +
+  ggplot2::geom_vline(xintercept = 0, colour = "grey65") +
+  ggplot2::geom_point(colour = "#5E3C99", size = 2.4, na.rm = TRUE) +
+  ggplot2::labs(x = "Spearman correlation (all finite log2FC)", y = NULL) +
+  theme_project(10) +
+  ggplot2::theme(axis.text.y = ggplot2::element_blank(), axis.ticks.y = ggplot2::element_blank())
+
+p_cross <- p_overlap + p_rho + patchwork::plot_layout(widths = c(1, 1))
+
+q2_save_plot(p_cross, "Q2_F02_cross_disease", fig_dir, width = 10, height = 7)
+
+p_cross
+
+```
+
+::: {.callout-note title="How to read the figure"}
+
+Each row represents a cell subclass.
+
+- **Left panel :** the number of genes significantly differentially expressed in both disorders with the same direction of change,
+- **Right panel :** Spearman correlation between SCZ and BD log2 fold changes across all genes with finite effect estimates.
+
+Positive correlations indicate that genes with higher estimated effects in one disorder tend to have higher estimated effects in the other.
+
+The two panels distinguish shared statistically significant alterations from transcriptomic similarity.
+
+:::
+
+::: {.callout-tip title="Interpretation"}
+
+EN_L2_3_IT neurons and astrocytes exhibit the largest numbers of shared concordant DEGs, whereas microglia display the strongest global correlation between SCZ and BD expression effects.
+
+EN_L6B neurons also exhibit relatively strong global concordance despite having few shared significant DEGs.
+
+This distinction suggests that cross-disorder transcriptional similarity extends beyond genes reaching statistical significance in both diseases.
+
+Overall, the results support partial, cell-subclass-dependent transcriptional convergence between SCZ and BD.
+
+:::
+
+## C2. Identify genes underlying shared and distinct signatures
+
+To characterize transcriptional similarities and differences at the gene level, we select cell subclasses using two complementary criteria :
+
+- The largest number of shared concordant DEGs.
+- The largest number of significant genes in the direct SCZ versus BD contrast.
+
+Within these subclasses, representative genes are selected according to their statistical evidence and expression effects.
+
+All three diagnostic contrasts are displayed to distinguish shared alterations from differences between disorders.
+
+
+
+```{r select_cross_disease_subclasses}
+
+#Select the leading subclass for each biological question
+selection_metrics <- c("shared_concordant", "direct_SCZ_BD_DEGs")
+
+cross_focus <- do.call(rbind, lapply(selection_metrics, function(metric) {
+  d <- shared_summary[shared_summary[[metric]] > 0, ]
+  d <- d[order(-d[[metric]], d$cell_type), ]
+  d <- head(d, 1)
+  d$criterion <- rep(metric, nrow(d))
+  d}))
+cross_celltypes <- unique(as.character(cross_focus$cell_type))
+
+cross_focus$criterion <- ifelse(cross_focus$criterion == "shared_concordant",
+                                "Most shared concordant DEGs", "Most direct SCZ–BD DEGs")
+knitr::kable(cross_focus[, c("criterion", "cell_type", "shared_concordant", "direct_SCZ_BD_DEGs", "spearman_all_finite")], col.names = c("Selection criterion", "Subclass", "Shared", "SCZ vs BD", "Spearman ρ"), digits = 3, row.names = FALSE, caption = "Cell subclasses selected for cross-disorder gene comparison")
+
+```
+
+::: {.callout-tip title="Interpretation"}
+
+EN_L2_3_IT neurons exhibit both the largest number of shared concordant DEGs (192) and the largest number of significant direct SCZ versus BD differences (164).
+
+This subclass provides an example of how shared and divergent transcriptional alterations can coexist within the same neuronal population.
+
+:::
+
+
+```{r prepare_gene_pairs}
+
+#Pair gene-level effects across the three diagnostic contrasts
+cross_pairs <- lapply(cross_celltypes, function(ct) {
+  d <- de_results[de_results$cell_type == ct, ]
+  model_tables <- split(d, d$contrast)
+  q2_pair_genes(model_tables, alpha)})
+
+names(cross_pairs) <- cross_celltypes
+
+```
+
+```{r selected_gene_pairs}
+
+selected_pairs <- lapply(cross_celltypes, function(ct) {
+  x <- cross_pairs[[ct]]
+  genes <- q2_select_heatmap_genes(x, n_heatmap_per_category, alpha)
+
+  data.frame(cell_type = rep(ct, length(genes)), x[match(genes, x$gene), , drop = FALSE])})
+
+selected_pairs <- do.call(rbind, selected_pairs)
+
+if (!is.null(selected_pairs) && nrow(selected_pairs) > 0) {
+  utils::write.csv(selected_pairs, file.path(out_dir, "Q2_selected_gene_comparison_NEW.csv"), row.names = FALSE)}
+
+```
+
+```{r fig_gene_heatmap}
+#| fig-width: 12
+#| fig-height: 7
+#| fig-cap: "Estimated gene expression changes across the three diagnostic contrasts in selected cell subclasses."
+
+if (!is.null(selected_pairs) && nrow(selected_pairs) > 0) {
+  
+  effects <- unlist(selected_pairs[c("lfc_SCZ", "lfc_BD", "lfc_Direct")])
+
+  common_limit <- max(0.5, abs(effects[is.finite(effects)]))
+
+  heatmaps <- lapply(cross_celltypes, function(ct) {q2_gene_heatmap(cross_pairs[[ct]], title = ct, alpha = alpha, 
+                                                                    n_per_category = n_heatmap_per_category, limit = common_limit)})
+  heatmaps <- Filter(Negate(is.null), heatmaps)
+  p_heatmap <- patchwork::wrap_plots(heatmaps, nrow = 1, guides = "collect")
+
+  q2_save_plot(p_heatmap, "Q2_F03_named_gene_effects", fig_dir, width = 12, height = 7)
+
+  print(p_heatmap)} else {cat("No genes met the heatmap selection criteria")}
+
+```
+
+::: {.callout-note title="How to read the figure"}
+
+- Each row represents a selected gene,
+- Each column represents one diagnostic contrast,
+- Orange indicates positive log2 fold changes, purple indicates negative log2 fold changes,
+- Colour intensity reflects the magnitude of the estimated expression difference,
+- Asterisks indicate BH adjusted p-values below 0.05.
+
+In the SCZ versus BD column, positive values indicate higher expression in SCZ, whereas negative values indicate higher expression in BD.
+
+Similar colours in both case-control columns indicate concordant effects, whereas opposite colours indicate divergent effects.
+
+:::
+
+::: {.callout-tip title="Interpretation"}
+
+EN_L2_3_IT neurons exhibit both shared and divergent gene-level alterations across SCZ and BD.
+
+**N4BP2** and **ARID5A** show significantly increased expression in both disorders, while **LINC02717** shows downregulation.
+
+ARID5A is interesting because of its involvement in the regulation of inflammatory mRNA stability, suggesting a potential shared alteration in immune related RNA regulation [11].
+
+**MYL10** exhibits opposite expression changes in SCZ and BD, supported by a significant direct diagnostic contrast. MYL10 is annotated with ion binding functions [12].
+
+Other genes, including **MTND2P28**, **BICDL1** and **PRKCH**, also illustrate heterogeneous transcriptional responses between disorders.
+
+Together, these patterns demonstrate that transcriptional convergence and divergence can coexist within the same neuronal subclass.
+
+:::
+
+## C3. Direct transcriptional differences between SCZ and BD
+
+Significance in one case control contrast but not in the other does not establish a difference between disorders.
+
+We therefore examine the direct SCZ versus BD contrast independently of case-control significance patterns.
+
+The strongest statistical signals in this contrast are reported for the subclass with the largest number of significant direct differences.
+
+
+```{r direct_diagnostic_genes}
+
+#Identify the subclass with largest DEG count
+direct_rank <- shared_summary[shared_summary$direct_SCZ_BD_DEGs > 0, ]
+direct_rank <- direct_rank[order(-direct_rank$direct_SCZ_BD_DEGs, direct_rank$cell_type), ]
+direct_celltype <- as.character(direct_rank$cell_type[1])
+direct_genes <- subset(de_results, cell_type == direct_celltype & contrast == "SCZ_vs_BD" & is.finite(padj) & padj < alpha)
+direct_genes <- direct_genes[order(direct_genes$padj, -abs(direct_genes$log2FoldChange), direct_genes$gene), ]
+
+utils::write.csv(direct_genes, file.path(out_dir, "Q2_direct_diagnostic_genes.csv"), row.names = FALSE)
+knitr::kable(q2_display_de(head(direct_genes[, c("cell_type", "gene", "baseMean", "log2FoldChange", "lfcSE", "padj")], 10)), 
+             row.names = FALSE, caption = "Leading differentially expressed genes in the direct SCZ versus BD contrast")
+
+```
+::: {.callout-tip title="Interpretation"}
+
+The direct diagnostic comparison identifies 164 significantly differentially expressed genes in EN_L2_3_IT neurons.
+
+Among the strongest differences, **MYL10** (log2FC = -4.169) exhibits substantially lower estimated expression in SCZ relative to BD.
+
+**IGF2BP1** (log2FC = -1.556), an RNA binding protein involved in post-transcriptional regulation and mRNA stability, also exhibits lower expression in SCZ. [34]
+
+These findings identify candidate molecular differences between disorders that cannot be inferred solely from their respective case-control comparisons.
+
+The relatively low mean expression of some leading genes and the imbalance in genetic ancestry require cautious interpretation of these effect estimates.
+
+:::
+
+
+# Part D - Export, reproducibility and conclusions
+
+## D1. Export differential expression results
+
+Complete gene level statistics are exported for downstream analyses, including pathway enrichment (Q3) and transcriptomic ageing (Q5).
+
+The export contains all retained genes across eligible cell subclasses and diagnostic contrasts, including nonsignificant results and Wald statistics.
+
+Existing downstream input files are preserved to ensure consistency with other analyses in the project.
+
+
+```{r export_DE_results}
+
+if (!file.exists(de_path)) {stopifnot(file.rename(model_temp, de_path))} else {
+  stopifnot(identical(canonical_md5, unname(tools::md5sum(de_path))))
+  unlink(model_temp)}
+
+stopifnot(file.exists(de_path), file.info(de_path)$size > 0)
+
+knitr::kable(data.frame(File = basename(de_path), Records = nrow(de_results), MD5 = unname(tools::md5sum(de_path))), row.names = FALSE, caption = "Differential expression export")
+
+```
+
+
+## D2. Reproducibility
+
+```{r session_info}
+
+sessionInfo()
+
+```
+
+
+```{r summary_findings}
+
+# Summarise significant results across subclasses
+global_summary <- do.call(rbind, lapply(
+  names(contrasts), function(nm) {
+    d <- deg_summary[deg_summary$contrast == nm, ]
+    data.frame(contrast = nm, subclasses_with_DEGs = sum(d$n_DEG > 0), total_DE_events = sum(d$n_DEG), higher_expression = sum(d$up), lower_expression = sum(d$down))}))
+
+knitr::kable(global_summary, row.names = FALSE, caption = "Overall differential expression summary")
+
+```
+
+::: {.callout-tip title="Interpretation"}
+
+Across subclasses, SCZ versus controls yields : 
+
+- 10 458 significant gene subclass events, 
+- BD versus controls 5 468, 
+- SCZ versus BD 464. 
+
+:::
+
+
+# Conclusion
+
+::: {.callout-tip title="Conclusion"}
+
+Donor-level pseudobulk analysis of the HBCC cohort identifies heterogeneous and partially overlapping transcriptional signatures in SCZ and BD. SCZ shows the largest number of DEGs in EN_L2_3_IT excitatory neurons (2 455), consistent with the importance of excitatory neuronal alterations reported in literature [2]. BD shows the largest number of DEGs in astrocytes (1 103), predominantly with increased expression.
+
+Shared concordant DEGs in excitatory neurons, astrocytes and pericytes, together with positive global correlations across subclasses, support partial convergence. These foundings are consistent with prior studies [1, 4]. 
+
+Direct diagnostic differences, particularly in EN_L2_3_IT neurons (164 DEGs), show that shared and divergent expression patterns can coexist. ARID5A illustrates a concordant candidate, whereas MYL10 and IGF2BP1 illustrate direct diagnostic differences.
+
+**These findings support partial gene-level convergence rather than identical transcriptional signatures.** Q3 addresses the functional component of H1 by testing whether differentially expressed or ranked genes converge on common pathways. Q4 and Q5 extend the investigation to inferred cell–cell communication and ageing-related transcriptional programs.
+
+:::
+
+## Limitations
+
+The observational post-mortem design cannot establish causality or functional activity. 
+
+Adjustment for age, sex and genetic ancestry cannot eliminate confounding, particularly with limited ancestry overlap between diagnostic groups. 
+
+Donor representation and statistical power vary among subclasses : FDR is controlled within each subclass and contrast, not across all analyses. 
+
+The two case-control contrasts share a control group, which can contribute to positive correlations. 
+
+# References
+
+[1] Gandal, Michael J., et al. « Shared Molecular Neuropathology across Major Psychiatric Disorders Parallels Polygenic Overlap ». Science, vol. 359, nᵒ 6376, february 2018, p. 693‑97. DOI.org (Crossref), https://doi.org/10.1126/science.aad6469.
+
+[2] Ruzicka, W. Brad, et al. « Single-Cell Multi-Cohort Dissection of the Schizophrenia Transcriptome ». Science, vol. 384, nᵒ 6698, may 2024, p. eadg5136. DOI.org (Crossref), https://doi.org/10.1126/science.adg5136.
+
+[3] Fullard, John F., et al. « Population-Scale Cross-Disorder Atlas of the Human Prefrontal Cortex at Single-Cell Resolution ». Scientific Data, vol. 12, nᵒ 1, june 2025, p. 954. DOI.org (Crossref), https://doi.org/10.1038/s41597-025-04687-5.
+
+[4] Lee, Donghoon, et al. « Single-Cell Atlas of Transcriptomic Vulnerability across Brain Disorders ». Nature, vol. 657, nᵒ 8133, september 2026, p. 988‑1002. DOI.org (Crossref), https://doi.org/10.1038/s41586-025-09573-z.
+
+[5] Squair, Jordan W., et al. « Confronting False Discoveries in Single-Cell Differential Expression ». Nature Communications, vol. 12, nᵒ 1, september 2021, p. 5692. DOI.org (Crossref), https://doi.org/10.1038/s41467-021-25960-2.
+
+[6] Love, Michael I., et al. « Moderated Estimation of Fold Change and Dispersion for RNA-Seq Data with DESeq2 ». Genome Biology, vol. 15, nᵒ 12, december 2014, p. 550. DOI.org (Crossref), https://doi.org/10.1186/s13059-014-0550-8.
+
+[7] NCBI Gene. PELI2 - Pellino E3 ubiquitin protein ligase family member 2 (human), Gene ID 57161. https://www.ncbi.nlm.nih.gov/gene/57161
+
+[8] NCBI Gene. SLC26A11 - Solute carrier family 26 member 11 (human), Gene ID 284129. https://www.ncbi.nlm.nih.gov/gene/284129
+
+[9] NCBI Gene. BCYRN1 - Brain cytoplasmic RNA 1 (human), Gene ID 618. https://www.ncbi.nlm.nih.gov/gene/618
+
+[10] NCBI Gene. PRDX6 - Peroxiredoxin 6 (human), Gene ID 9588. https://www.ncbi.nlm.nih.gov/gene/9588
+
+[11] Nyati, Kishan K., et al. « TLR4-Induced NF-κB and MAPK Signaling Regulate the IL-6 mRNA Stabilizing Protein Arid5a ». Nucleic Acids Research, vol. 45, no 5, mars 2017, p. 2687‑703. DOI.org (Crossref), https://doi.org/10.1093/nar/gkx064.
+
+[12] The Human Protein Atlas. MYL10 - Gene information. https://www.proteinatlas.org/ENSG00000106436-MYL10/summary/gene
+
+[13] NCBI Gene. IGF2BP1 - Insulin like growth factor 2 mRNA binding protein 1 (human), Gene ID 10642. https://www.ncbi.nlm.nih.gov/gene/10642
