@@ -830,7 +830,7 @@ selected_pairs <- lapply(cross_celltypes, function(ct) {
 selected_pairs <- do.call(rbind, selected_pairs)
 
 if (!is.null(selected_pairs) && nrow(selected_pairs) > 0) {
-  utils::write.csv(selected_pairs, file.path(out_dir, "Q2_selected_gene_comparison_NEW.csv"), row.names = FALSE)}
+  utils::write.csv(selected_pairs, file.path(out_dir, "Q2_selected_gene_comparison.csv"), row.names = FALSE)}
 
 ```
 
@@ -872,17 +872,13 @@ Similar colours in both case-control columns indicate concordant effects, wherea
 
 ::: {.callout-tip title="Interpretation"}
 
-EN_L2_3_IT neurons exhibit both shared and divergent gene-level alterations across SCZ and BD.
+EN_L2_3_IT neurons exhibit both shared and divergent transcriptional alterations across SCZ and BD.
 
-**N4BP2** and **ARID5A** show significantly increased expression in both disorders, while **LINC02717** shows downregulation.
+**BCYRN1** and **PELI2** are significantly upregulated in both disorders, whereas **EMBP1** is downregulated. The involvement of BCYRN1 in neuronal RNA regulation and PELI2 in innate immune signaling highlights potential shared molecular mechanisms [7,9].
 
-ARID5A is interesting because of its involvement in the regulation of inflammatory mRNA stability, suggesting a potential shared alteration in immune related RNA regulation [11].
+In contrast, **MYL10** exhibits opposite expression changes, supported by a significant direct diagnostic contrast. **MTND2P28**, **BICDL1** and **PRKCH** further illustrate heterogeneous transcriptional responses.
 
-**MYL10** exhibits opposite expression changes in SCZ and BD, supported by a significant direct diagnostic contrast. MYL10 is annotated with ion binding functions [12].
-
-Other genes, including **MTND2P28**, **BICDL1** and **PRKCH**, also illustrate heterogeneous transcriptional responses between disorders.
-
-Together, these patterns demonstrate that transcriptional convergence and divergence can coexist within the same neuronal subclass.
+Together, these patterns demonstrate that transcriptional convergence and divergence coexist within the same neuronal subclass.
 
 :::
 
@@ -915,7 +911,7 @@ The direct diagnostic comparison identifies 164 significantly differentially exp
 
 Among the strongest differences, **MYL10** (log2FC = -4.169) exhibits substantially lower estimated expression in SCZ relative to BD.
 
-**IGF2BP1** (log2FC = -1.556), an RNA binding protein involved in post-transcriptional regulation and mRNA stability, also exhibits lower expression in SCZ. [34]
+**IGF2BP1** (log2FC = -1.556), an RNA binding protein involved in post-transcriptional regulation and mRNA stability, also exhibits lower expression in SCZ.
 
 These findings identify candidate molecular differences between disorders that cannot be inferred solely from their respective case-control comparisons.
 
@@ -986,9 +982,9 @@ Across subclasses, SCZ versus controls yields :
 
 Donor-level pseudobulk analysis of the HBCC cohort identifies heterogeneous and partially overlapping transcriptional signatures in SCZ and BD. SCZ shows the largest number of DEGs in EN_L2_3_IT excitatory neurons (2 455), consistent with the importance of excitatory neuronal alterations reported in literature [2]. BD shows the largest number of DEGs in astrocytes (1 103), predominantly with increased expression.
 
-Shared concordant DEGs in excitatory neurons, astrocytes and pericytes, together with positive global correlations across subclasses, support partial convergence. These foundings are consistent with prior studies [1, 4]. 
+Shared concordant DEGs in excitatory neurons, astrocytes and pericytes, together with positive global correlations across subclasses, support partial convergence. These findings are consistent with prior studies [1, 4]. 
 
-Direct diagnostic differences, particularly in EN_L2_3_IT neurons (164 DEGs), show that shared and divergent expression patterns can coexist. ARID5A illustrates a concordant candidate, whereas MYL10 and IGF2BP1 illustrate direct diagnostic differences.
+Direct diagnostic differences, particularly in EN_L2_3_IT neurons (164 DEGs), show that shared and divergent expression patterns can coexist. BCYRN1 and PELI2 illustrate shared transcriptional alterations, whereas MYL10 and IGF2BP1 highlight direct diagnostic differences.
 
 **These findings support partial gene-level convergence rather than identical transcriptional signatures.** Q3 addresses the functional component of H1 by testing whether differentially expressed or ranked genes converge on common pathways. Q4 and Q5 extend the investigation to inferred cell–cell communication and ageing-related transcriptional programs.
 
@@ -1026,8 +1022,6 @@ The two case-control contrasts share a control group, which can contribute to po
 
 [10] NCBI Gene. PRDX6 - Peroxiredoxin 6 (human), Gene ID 9588. https://www.ncbi.nlm.nih.gov/gene/9588
 
-[11] Nyati, Kishan K., et al. « TLR4-Induced NF-κB and MAPK Signaling Regulate the IL-6 mRNA Stabilizing Protein Arid5a ». Nucleic Acids Research, vol. 45, no 5, mars 2017, p. 2687‑703. DOI.org (Crossref), https://doi.org/10.1093/nar/gkx064.
+[11] The Human Protein Atlas. MYL10 - Gene information. https://www.proteinatlas.org/ENSG00000106436-MYL10/summary/gene
 
-[12] The Human Protein Atlas. MYL10 - Gene information. https://www.proteinatlas.org/ENSG00000106436-MYL10/summary/gene
-
-[13] NCBI Gene. IGF2BP1 - Insulin like growth factor 2 mRNA binding protein 1 (human), Gene ID 10642. https://www.ncbi.nlm.nih.gov/gene/10642
+[12] NCBI Gene. IGF2BP1 - Insulin like growth factor 2 mRNA binding protein 1 (human), Gene ID 10642. https://www.ncbi.nlm.nih.gov/gene/10642

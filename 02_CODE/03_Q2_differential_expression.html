@@ -7328,7 +7328,7 @@ Figure 1: Analytical workflow for Q2, from donor-level pseudobulk counts to gen
 <span id="cb30-7"><a href="#cb30-7" aria-hidden="true" tabindex="-1"></a>selected_pairs <span class="ot">&lt;-</span> <span class="fu">do.call</span>(rbind, selected_pairs)</span>
 <span id="cb30-8"><a href="#cb30-8" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb30-9"><a href="#cb30-9" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">is.null</span>(selected_pairs) <span class="sc">&amp;&amp;</span> <span class="fu">nrow</span>(selected_pairs) <span class="sc">&gt;</span> <span class="dv">0</span>) {</span>
-<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a>  utils<span class="sc">::</span><span class="fu">write.csv</span>(selected_pairs, <span class="fu">file.path</span>(out_dir, <span class="st">&quot;Q2_selected_gene_comparison_NEW.csv&quot;</span>), <span class="at">row.names =</span> <span class="cn">FALSE</span>)}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb30-10"><a href="#cb30-10" aria-hidden="true" tabindex="-1"></a>  utils<span class="sc">::</span><span class="fu">write.csv</span>(selected_pairs, <span class="fu">file.path</span>(out_dir, <span class="st">&quot;Q2_selected_gene_comparison.csv&quot;</span>), <span class="at">row.names =</span> <span class="cn">FALSE</span>)}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
 <div class="cell">
@@ -7389,12 +7389,10 @@ Figure 1: Analytical workflow for Q2, from donor-level pseudobulk counts to gen
 </div>
 </div>
 <div class="callout-body-container callout-body">
-<p>EN_L2_3_IT neurons exhibit both shared and divergent gene-level alterations across SCZ and BD.</p>
-<p><strong>N4BP2</strong> and <strong>ARID5A</strong> show significantly increased expression in both disorders, while <strong>LINC02717</strong> shows downregulation.</p>
-<p>ARID5A is interesting because of its involvement in the regulation of inflammatory mRNA stability, suggesting a potential shared alteration in immune related RNA regulation [11].</p>
-<p><strong>MYL10</strong> exhibits opposite expression changes in SCZ and BD, supported by a significant direct diagnostic contrast. MYL10 is annotated with ion binding functions [12].</p>
-<p>Other genes, including <strong>MTND2P28</strong>, <strong>BICDL1</strong> and <strong>PRKCH</strong>, also illustrate heterogeneous transcriptional responses between disorders.</p>
-<p>Together, these patterns demonstrate that transcriptional convergence and divergence can coexist within the same neuronal subclass.</p>
+<p>EN_L2_3_IT neurons exhibit both shared and divergent transcriptional alterations across SCZ and BD.</p>
+<p><strong>BCYRN1</strong> and <strong>PELI2</strong> are significantly upregulated in both disorders, whereas <strong>EMBP1</strong> is downregulated. The involvement of BCYRN1 in neuronal RNA regulation and PELI2 in innate immune signaling highlights potential shared molecular mechanisms [7,9].</p>
+<p>In contrast, <strong>MYL10</strong> exhibits opposite expression changes, supported by a significant direct diagnostic contrast. <strong>MTND2P28</strong>, <strong>BICDL1</strong> and <strong>PRKCH</strong> further illustrate heterogeneous transcriptional responses.</p>
+<p>Together, these patterns demonstrate that transcriptional convergence and divergence coexist within the same neuronal subclass.</p>
 </div>
 </div>
 </section>
@@ -7527,7 +7525,7 @@ Figure 1: Analytical workflow for Q2, from donor-level pseudobulk counts to gen
 <div class="callout-body-container callout-body">
 <p>The direct diagnostic comparison identifies 164 significantly differentially expressed genes in EN_L2_3_IT neurons.</p>
 <p>Among the strongest differences, <strong>MYL10</strong> (log2FC = -4.169) exhibits substantially lower estimated expression in SCZ relative to BD.</p>
-<p><strong>IGF2BP1</strong> (log2FC = -1.556), an RNA binding protein involved in post-transcriptional regulation and mRNA stability, also exhibits lower expression in SCZ. [34]</p>
+<p><strong>IGF2BP1</strong> (log2FC = -1.556), an RNA binding protein involved in post-transcriptional regulation and mRNA stability, also exhibits lower expression in SCZ.</p>
 <p>These findings identify candidate molecular differences between disorders that cannot be inferred solely from their respective case-control comparisons.</p>
 <p>The relatively low mean expression of some leading genes and the imbalance in genetic ancestry require cautious interpretation of these effect estimates.</p>
 </div>
@@ -7605,16 +7603,18 @@ other attached packages:
 loaded via a namespace (and not attached):
  [1] gtable_0.3.6        jsonlite_2.0.0      dplyr_1.2.1        
  [4] compiler_4.6.0      BiocManager_1.30.27 renv_1.3.1         
- [7] tidyselect_1.2.1    Rcpp_1.1.2          scales_1.4.0       
-[10] yaml_2.3.12         fastmap_1.2.0       lattice_0.23-1     
-[13] R6_2.6.1            labeling_0.4.3      generics_0.1.4     
-[16] tibble_3.3.1        rprojroot_2.1.1     pillar_1.11.1      
-[19] RColorBrewer_1.1-3  rlang_1.3.0         xfun_0.62          
-[22] S7_1.0.0            cli_3.6.6           withr_3.0.3        
-[25] magrittr_2.0.5      digest_0.6.39       grid_4.6.0         
-[28] lifecycle_1.0.5     vctrs_0.7.3         evaluate_1.0.5     
-[31] glue_1.8.1          farver_2.1.2        rmarkdown_2.32     
-[34] tools_4.6.0         pkgconfig_2.0.3     htmltools_0.5.9    </code></pre>
+ [7] Rcpp_1.1.2          tidyselect_1.2.1    textshaping_1.1.0  
+[10] systemfonts_1.3.4   scales_1.4.0        yaml_2.3.12        
+[13] fastmap_1.2.0       lattice_0.23-1      R6_2.6.1           
+[16] labeling_0.4.3      generics_0.1.4      htmlwidgets_1.6.4  
+[19] tibble_3.3.1        rprojroot_2.1.1     pillar_1.11.1      
+[22] RColorBrewer_1.1-3  rlang_1.3.0         xfun_0.63          
+[25] S7_1.0.0            otel_0.3.0          cli_3.6.6          
+[28] withr_3.0.3         magrittr_2.0.5      digest_0.6.39      
+[31] grid_4.6.0          rstudioapi_0.19.0   lifecycle_1.0.5    
+[34] vctrs_0.7.3         evaluate_1.0.5      glue_1.8.1         
+[37] farver_2.1.2        ragg_1.5.2          rmarkdown_2.32     
+[40] tools_4.6.0         pkgconfig_2.0.3     htmltools_0.5.9    </code></pre>
 </div>
 </div>
 <div class="cell">
@@ -7706,8 +7706,8 @@ loaded via a namespace (and not attached):
 </div>
 <div class="callout-body-container callout-body">
 <p>Donor-level pseudobulk analysis of the HBCC cohort identifies heterogeneous and partially overlapping transcriptional signatures in SCZ and BD. SCZ shows the largest number of DEGs in EN_L2_3_IT excitatory neurons (2 455), consistent with the importance of excitatory neuronal alterations reported in literature [2]. BD shows the largest number of DEGs in astrocytes (1 103), predominantly with increased expression.</p>
-<p>Shared concordant DEGs in excitatory neurons, astrocytes and pericytes, together with positive global correlations across subclasses, support partial convergence. These foundings are consistent with prior studies [1, 4].</p>
-<p>Direct diagnostic differences, particularly in EN_L2_3_IT neurons (164 DEGs), show that shared and divergent expression patterns can coexist. ARID5A illustrates a concordant candidate, whereas MYL10 and IGF2BP1 illustrate direct diagnostic differences.</p>
+<p>Shared concordant DEGs in excitatory neurons, astrocytes and pericytes, together with positive global correlations across subclasses, support partial convergence. These findings are consistent with prior studies [1, 4].</p>
+<p>Direct diagnostic differences, particularly in EN_L2_3_IT neurons (164 DEGs), show that shared and divergent expression patterns can coexist. BCYRN1 and PELI2 illustrate shared transcriptional alterations, whereas MYL10 and IGF2BP1 highlight direct diagnostic differences.</p>
 <p><strong>These findings support partial gene-level convergence rather than identical transcriptional signatures.</strong> Q3 addresses the functional component of H1 by testing whether differentially expressed or ranked genes converge on common pathways. Q4 and Q5 extend the investigation to inferred cell–cell communication and ageing-related transcriptional programs.</p>
 </div>
 </div>
@@ -7731,10 +7731,8 @@ loaded via a namespace (and not attached):
 <p>[8] NCBI Gene. SLC26A11 - Solute carrier family 26 member 11 (human), Gene ID 284129. https://www.ncbi.nlm.nih.gov/gene/284129</p>
 <p>[9] NCBI Gene. BCYRN1 - Brain cytoplasmic RNA 1 (human), Gene ID 618. https://www.ncbi.nlm.nih.gov/gene/618</p>
 <p>[10] NCBI Gene. PRDX6 - Peroxiredoxin 6 (human), Gene ID 9588. https://www.ncbi.nlm.nih.gov/gene/9588</p>
-<p>[11] Nyati, Kishan K., et al. « TLR4-Induced NF-κB and MAPK Signaling Regulate the IL-6 mRNA Stabilizing Protein Arid5a ». Nucleic Acids Research, vol. 45, no 5, mars 2017, p. 2687‑703. DOI.org (Crossref), https://doi.org/10.1093/nar/gkx064.</p>
-<p>[12] The Human Protein Atlas. MYL10 - Gene information. https://www.proteinatlas.org/ENSG00000106436-MYL10/summary/gene</p>
-<p>[13] NCBI Gene. IGF2BP1 - Insulin like growth factor 2 mRNA binding protein 1 (human), Gene ID 10642. https://www.ncbi.nlm.nih.gov/gene/10642</p>
-<p>[13]</p>
+<p>[11] The Human Protein Atlas. MYL10 - Gene information. https://www.proteinatlas.org/ENSG00000106436-MYL10/summary/gene</p>
+<p>[12] NCBI Gene. IGF2BP1 - Insulin like growth factor 2 mRNA binding protein 1 (human), Gene ID 10642. https://www.ncbi.nlm.nih.gov/gene/10642</p>
 </section>
 
 </main>

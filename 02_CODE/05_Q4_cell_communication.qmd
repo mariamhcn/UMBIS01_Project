@@ -16,6 +16,7 @@ format:
 params:
   recompute_cellchat: true
   recompute_neuronchat: true
+  recompute_sensitivity: true
 execute:
   echo: true
   warning: false
@@ -140,17 +141,24 @@ theme_set(theme_project(base_size = 11) + theme(plot.title = element_text(hjust 
 #| fig-height: 7
 #| fig-cap: "Analytical framework used to investigate inferred cell-cell communication across diagnostic groups"
 
-cols <- data.frame(head = c("Part A", "Part B", "Part C", "Part D"), sub = c("Data preparation", "CellChat", "NeuronChat", "Integration"),
+cols <- data.frame(head = c("Part A", "Part B", "Part C", "Part D"), sub  = c("Data preparation", "CellChat", "NeuronChat", "Integration"),
                    fill = rep(unname(project_colours$Q4["light"]), 4), border = rep(col_q4, 4))
-boxes <- data.frame(col = c(1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4),
-                    step = c("A1", "A2", "A3", "B1", "B2", "B3", "C1", "C2", "C3","D1", "D2"),
-  text = c("Validate Seurat\ninput and metadata", "Select eligible\ncell subclasses", "Donor-aware\nbalanced sampling", "Infer communication\nnetworks",
-           "Compare neuronal–glial\ncommunication", "Identify pathways\nand LR interactions", "Infer neural-specific\ncommunication", "Investigate GABA\nand glutamate", 
-           "Compare neurotransmitter\nnetworks", "Integrate\nmolecular findings", "Discuss evidence\nand limitations"),
-  out = rep("", 11))
 
-p_workflow <- plot_reasoning_diagram(cols = cols, boxes = boxes, conclusion = "H2: Shared and distinct patterns of inferred communication", 
-                                     title = "How the notebook answers Q4", subtitle = "From nucleus-level expression to molecular communication")
+boxes <- data.frame(
+  col = c(1, 1, 1, 1,
+          2, 2, 2, 2,
+          3, 3, 3, 3,
+          4, 4),
+  step = c("A1", "A2", "A3", "A4", "B1", "B2", "B3", "B4", "C1", "C2", "C3", "C4", "D1", "D2-D5"),
+  text = c(
+    "Validate Seurat\ninput and metadata", "Select eligible\ncell subclasses", "Donor-aware\nbalanced sampling", "Check sampled\ncohort representation",
+    "Infer communication\nnetworks", "Compare neuronal–glial\ncommunication", "Identify pathways\nand LR interactions", "Summarise CellChat\nfindings",
+    "Infer neural-specific\ncommunication", "Investigate GABA\nand glutamate", "Compare neurotransmitter\nnetworks", "Summarise NeuronChat\nfindings",
+    "Subsampling\nsensitivity", "Integrate evidence \nlimitation and conclusion"),
+  out = rep("", 14))
+
+p_workflow <- plot_reasoning_diagram(cols = cols, boxes = boxes, conclusion = "H2 : Shared and distinct patterns of inferred communication", title = "How the notebook answers Q4", subtitle = "From nucleus-level expression to inferred molecular communication")
+
 print(p_workflow)
 
 ```
@@ -172,11 +180,12 @@ The same sampling strategy and CellChat inference settings are applied across Co
 | `CellChatDB` | Human, protein-mediated interactions | Includes secreted signaling, cell–cell contact and extracellular matrix–receptor interactions. Non-protein signaling is excluded from the primary analysis. |
 | `type` | `triMean` | Robust estimation of average expression within cell groups, favoring stronger and more consistently expressed ligand–receptor interactions. |
 | `nboot` | 100 | Uses the standard number of CellChat permutations to assess inferred communication probabilities. |
-| `seed.use` | 2026 | Explicitly controls the random permutations performed by CellChat. |
+| `seed.use` | 28 | Explicitly controls the random permutations performed by CellChat. |
 | `population.size` | `FALSE` | Prevents inferred communication strengths from being weighted by cell population proportions, which were artificially balanced during sampling. |
 | `min.cells` | 10 | Retains the standard minimum cell-count safeguard, although all selected subclasses already contain 100 nuclei per diagnosis. |
 | `NeuronChat` | Human database, `M = 100` | Complementary inference of neural-specific communication, including GABAergic and glutamatergic signaling. |
 | `future::plan` | `sequential` | Avoids parallel memory duplication and facilitates execution with limited RAM. |
+| Sensitivity analysis | 28, 123, 2026 | Three donor aware subsamples with a fixed NeuronChat inference seed of 28. |
 
 ::: {.callout-note title="Methodological considerations"}
 The minimum nucleus and donor thresholds, as well as the balanced sampling size, were selected as pragmatic criteria for the present dataset and computational environment. They should not be interpreted as universal CellChat recommendations.
@@ -466,7 +475,7 @@ knitr::kable(as.data.frame.matrix(sampled_donor_table), caption = "Number of con
 ```
 ::: {.callout-tip title="Interpretation"}
 
-The balanced subsample retains broad donor representation across the 17 selected cell subclasses, with 82 to 100 contributing donors in controls, 31 to 49 in SCZ and 40 to 53 in BD.
+The balanced subsample retains broad donor representation across the 17 selected cell subclasses, with 82 to 100 contributing donors in controls, 31 to 49 in SCZ and 38 to 53 in BD.
 
 All available donors within the retained subclasses are represented in the SCZ and BD subsamples.
 
@@ -1311,7 +1320,7 @@ Because the analysis relies on nuclear transcriptomic data, these predictions sh
 
 ::: {.callout-tip title="Interpretation"}
 
-GABAergic networks exhibit a progressive reduction in the number of active sender–receiver pairs, from 75 in controls to 45 in SCZ and 30 in BD.
+In the primary subsample, GABAergic networks contain fewer active sender–receiver pairs in SCZ (45) and BD (30) than in controls (75).
 
 The circular networks illustrate this reduction in detected communication, with fewer connections involving inhibitory neuronal populations and their receiver subclasses.
 
@@ -1330,62 +1339,145 @@ These network predictions do not establish the loss of anatomical connections or
 
 ## C4. NeuronChat conclusion
 
-NeuronChat reveals partially shared and distinct patterns of neural-specific communication in SCZ and BD.
+The primary NeuronChat analysis reveals reduced inferred GABAergic and glutamatergic communication in both SCZ and BD, with a greater relative reduction in GABAergic signaling.
 
-Both disorders exhibit reduced inferred GABAergic communication, whereas glutamatergic communication shows a more pronounced increase in SCZ.
-
-The higher global communication weight observed in SCZ therefore does not reflect a uniform increase across neurotransmitter systems.
-
-These findings provide complementary exploratory support for H2, while remaining limited to transcriptome-derived communication inference.
-
-Integration with CellChat results provides a broader perspective on the molecular and cellular mechanisms potentially involved in psychiatric disorders.
-
+The sensitivity analysis in Part D evaluates whether these patterns are maintained across different nucleus subsamples.
 
 # PART D - Conclusion
 
-## D1. Integration of CellChat and NeuronChat foundings
+## D1. Sensitivity to nucleus subsampling
 
-Both approaches show that network connectivity is largely preserved in SCZ and BD, while molecular communication is reduced, according to the findings.
+NeuronChat inference is repeated on three donor-aware subsamples (seeds 28, 123 and 2026), retaining the same cell subclasses, nucleus counts and inference settings. A fixed inference seed isolates sensitivity to nucleus selection.
 
-CellChat highlights OPC-associated neuronal–glial communication, particularly via the NRXN, PTPR, ADGRL, and NRG signaling pathways. The contrasting changes observed in LRFN5–PTPRD, NRXN1–CLSTN2, and NRXN3-CLSTN2 suggest selective molecular alterations rather than a uniform suppression of the network.
+```{r q4_neurotransmitter_sensitivity}
+#| message: false
+#| warning: false
+#| output: false
 
-NeuronChat complements these findings by identifying a relatively greater decrease in GABAergic communication compared to glutamatergic communication in both disorders.
+sens_seeds <- c(28, 123, 2026)
+sens_file <- file.path(out_dir, "Q4_NeuronChat_subsampling.rds")
+runs <- expand.grid(Seed = sens_seeds, Diagnosis = group_levels, stringsAsFactors = FALSE)
 
-Taken together, these results underscore that adhesion-associated and neurotransmitter-related mechanisms represent complementary dimensions of the presumed communication alterations.
+if (params$recompute_sensitivity) {
 
+    future::plan("sequential") #to ease computational charge
+  obj_sens <- readRDS(seurat_file)
+  rna_sens <- SeuratObject::LayerData(obj_sens, assay = "RNA", layer = "data")
+  stopifnot(inherits(rna_sens, "sparseMatrix"))
+  inputs <- vapply(seq_len(nrow(runs)), function(i) tempfile(fileext = ".rds"), "")
 
-## D2. Biological Relevance and Comparison with Previous Studies
+  for (i in seq_len(nrow(runs))) {
+    cells <- unlist(lapply(retained_q4, function(sc) {
+      d <- meta_q4[meta_q4$group == runs$Diagnosis[i] &
+                     meta_q4$subclass == sc, , drop = FALSE]
+      sample_by_donor(d, n_target = target_nuclei, seed = runs$Seed[i])}), use.names = FALSE)
+    labels <- factor(meta_q4[cells, "subclass"], levels = retained_q4)
+    stopifnot(!anyDuplicated(cells), all(table(labels) == target_nuclei))
+    saveRDS(list(expression = rna_sens[, cells, drop = FALSE], labels = as.character(labels)), inputs[i])}
+  rm(obj_sens, rna_sens)
+  invisible(gc())
 
-The involvement of EN_L2_3_IT neurons, OPCs, and astrocytes complements the cell-type-specific transcriptional changes examined in Q2 and Q3.
+  sens_results <- vector("list", nrow(runs))
+  for (i in seq_len(nrow(runs))) {
+    input <- readRDS(inputs[i])
+    set.seed(seed)
+    nc <- NeuronChat::createNeuronChat(input$expression, DB = "human", group.by = input$labels)
+    rm(input)
+    set.seed(seed)
+    nc <- NeuronChat::run_NeuronChat(nc, M = n_permutations)
 
-The inferred reduction in GABAergic communication is consistent with previously reported transcriptional changes associated with inhibitory neurons in psychiatric disorders [5]. Recent findings also highlight age-dependent GABAergic dysregulation in schizophrenia (SCZ) [6] and underscore the potential influence of donor characteristics on the derivation of communication patterns.
+    weights <- vapply(signals, function(sig) {
+      selected <- grep(if (sig == "GABA") "^GABA" else "^GLU", names(nc@net), ignore.case = TRUE)
+      stopifnot(length(selected) > 0)
+      sum(NeuronChat::net_aggregation(nc@net[selected], method = "weight"))}, numeric(1))
+    sens_results[[i]] <- data.frame(runs[i, ], Signal = signals, Total_weight = unname(weights), row.names = NULL)
+    saveRDS(do.call(rbind, sens_results), sens_file)
+    rm(nc)
+    unlink(inputs[i])
+    invisible(gc())}}
 
-At the molecular level, the repeated involvement of NRXN signaling as well as LRFN5-PTPRD is particularly relevant given their roles in synaptic organization, cellular recognition, and adhesion [7,8].
+sens <- readRDS(sens_file)
+stopifnot(nrow(sens) == nrow(runs) * length(signals), !anyDuplicated(sens[c("Seed", "Diagnosis", "Signal")]),
+          setequal(sens$Seed, sens_seeds), setequal(sens$Diagnosis, group_levels), setequal(sens$Signal, signals), all(is.finite(sens$Total_weight)))
 
-Therefore, tese findings point to biologically relevant potential mechanisms.
+sens <- sens |>
+  dplyr::group_by(Seed, Signal) |>
+  dplyr::mutate(Control = Total_weight[Diagnosis == "Control"], Change_pct = ifelse(Control > 0, 100 * (Total_weight / Control - 1), NA_real_)) |>
+  dplyr::ungroup() |>
+  dplyr::filter(Diagnosis != "Control")
 
-## D3. Limitations
+knitr::kable(sens[, c("Seed", "Signal", "Diagnosis", "Change_pct")], digits = 2, caption = "Relative changes in communication weight across subsamples (%)")
+write.csv(sens, file.path(out_dir, "Q4_NeuronChat_subsampling.csv"), row.names = FALSE)
 
-::: {.callout-warning title="Limitations"}
+```
 
-- Indirect inference : RNA expression in the cell nucleus does not directly reflect protein concentration, neurotransmitter release, or functional synaptic activity.
+```{r q4_neurotransmitter_sensitivity_figure}
+#| echo: false
+#| fig-width: 8
+#| fig-height: 4
 
-- Statistical Limitations : The networks are derived from pooled cell nuclei rather than from independent donors. Comparisons between different diagnoses therefore remain descriptive in nature and do not explicitly account for potential confounding factors.
+p_sens <- ggplot(sens, aes(Diagnosis, Change_pct, colour = Diagnosis)) +
+  geom_hline(yintercept = 0, linetype = "dashed", colour = "grey50") +
+  geom_point(aes(shape = factor(Seed)), position = position_dodge(0.35), size = 3) +
+  facet_wrap(~ Signal) +
+  scale_colour_manual(values = col_disease, guide = "none") +
+  labs(x = NULL, y = "Relative change vs control (%)", shape = "Seed") +
+  theme_project()
+print(p_sens)
+save_figure(p_sens, "Q4_F06_NeuronChat_sensitivity", fig_dir, width = 8, height = 4)
 
-- Sample sensitivity : The selection of the population, the subsampling of cell nuclei, and the inference parameters can influence the prioritized interactions.
+```
 
-- Model dependency : Both methods rely on curated interaction databases and the same transcriptomic dataset and provide complementary predictions rather than independent biological validation.
+::: {.callout-note title="How to read"}
+
+Each point represents one subsample. Consistency in the direction of change indicates lower sensitivity to nucleus selection. These repeated subsamples are not independent biological replicates and do not assess donor-level significance or CellChat robustness.
 
 :::
 
-## D4. Conclusion
+::: {.callout-tip title="Interpretation"}
 
-These results provide evidence supporting H2 and illustrate that SCZ and BD share some common changes in neuronal glial and neurotransmitter associated communication, alongside differences in the molecular composition of these changes.
+Reduced inferred GABAergic communication is consistently observed across all three subsamples in both SCZ (-53.9% to -49.3%) and BD (-74.8% to -42.0%), although its magnitude is more variable in BD.
 
-OPC associated signaling pathways, adhesion related molecular interactions, and GABAergic communication emerge as potential mechanisms that require further investigation.
+In contrast, glutamatergic communication changes vary in both direction and magnitude across subsamples. The relative magnitude of GABAergic reductions between disorders is also sensitive to nucleus selection.
 
-Statistical analyses at the donor level as well as experimental validations are necessary to demonstrate their robustness and functional relevance.
+These results identify reduced inferred GABAergic communication as the most stable neurotransmitter associated finding, while highlighting the limited robustness of glutamatergic alterations.
 
+:::
+
+## D2. Integration of CellChat and NeuronChat findings
+
+Both approaches reveal broadly preserved network connectivity alongside alterations in inferred molecular communication.
+
+CellChat highlights OPC associated neuronal–glial interactions involving NRXN, PTPR, ADGRL and NRG signaling. NeuronChat complements these findings by identifying a consistent reduction in GABAergic communication across nucleus subsamples, whereas glutamatergic alterations remain sensitive to sampling.
+
+Together, these results highlight adhesion-associated and GABAergic signaling as candidate mechanisms of altered intercellular communication.
+
+## D3. Biological relevance and comparison with previous studies
+
+The involvement of EN_L2_3_IT neurons, OPCs and astrocytes complements the cell subclass specific transcriptional alterations investigated in Q2 and Q3.
+
+The consistent reduction in inferred GABAergic communication aligns with previously reported inhibitory neuron associated transcriptional alterations in psychiatric disorders [5,6].
+
+The involvement of NRXN signaling and LRFN5-PTPRD is also biologically relevant given their roles in synaptic organization, cellular recognition and adhesion [7,8].
+
+## D4. Limitations
+
+::: {.callout-warning title="Limitations"}
+
+- **Indirect inference :** Nuclear RNA expression does not directly measure protein abundance, neurotransmitter release or functional synaptic activity.
+- **Statistical limitations :** Networks are inferred from pooled nuclei rather than independent donors. Diagnostic comparisons remain descriptive and potentially confounded.
+- **Sampling sensitivity :** Three subsamples support the stability of GABAergic reductions but reveal variable glutamatergic alterations. CellChat robustness was not assessed.
+- **Model dependence :** Both methods rely on curated interaction databases and the same transcriptomic dataset rather than independent biological validation.
+
+:::
+
+## D5. Conclusion
+
+**These findings provide support for H2**, revealing partially shared alterations in inferred neuronal-glial and neurotransmitter-associated communication in SCZ and BD.
+
+OPC-associated interactions, adhesion-related signaling and sampling-stable GABAergic reductions emerge as candidate mechanisms for further investigation.
+
+Donor-level statistical analyses and experimental validation remain necessary to establish their biological robustness and functional relevance.
 
 # References
 
