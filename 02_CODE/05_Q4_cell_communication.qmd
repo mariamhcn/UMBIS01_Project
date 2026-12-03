@@ -1,0 +1,1415 @@
+---
+title: "Q4 - Shared and distinct alterations in cell-cell communication in schizophrenia and bipolar disorder"
+subtitle: "PsychAD - CellChat and NeuronChat inference in the human dorsolateral prefrontal cortex"
+author: "Mariam H."
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 2
+    toc-location: right
+    number-sections: true
+    code-fold: false
+    code-copy: true
+    code-overflow: wrap
+    embed-resources: true
+params:
+  recompute_cellchat: true
+  recompute_neuronchat: true
+execute:
+  echo: true
+  warning: false
+  message: false
+  error: false
+  cache: false
+  freeze: false
+---
+
+<style>
+  h1, h2 { color: #354AA1; }
+
+  h2 {
+    border-bottom: 2px solid #DCE2F9;
+    padding-bottom: 6px;
+  }
+
+  h3 { color: #2F7D12; }
+
+  #title-block-header {
+    background: #F7F8FC;
+    border-left: 5px solid #2F7D12;
+    border-radius: 10px;
+    padding: 24px;
+    margin-bottom: 28px;
+  }
+</style>
+
+
+# Overview
+
+## Research question and hypothesis
+
+**Central research question : Do schizophrenia (SCZ) and bipolar disorder (BD) share cell-type-specific molecular alterations in the human prefrontal cortex, and could these affect neuronal–glial signaling networks and ageing-associated transcriptional profiles ?**
+
+**Q4 research question :** Do SCZ and BD exhibit shared or distinct alterations in inferred cell–cell communication networks, particularly in neuronal glial signaling ?
+
+**Hypothesis H2 :** SCZ and BD may show partially convergent alterations in intercellular signaling, while differing in the cell populations and signaling pathways involved.
+
+## Biological context
+
+Brain function depends on interactions between neuronal, glial and vascular populations. Disruptions in these interactions may contribute to molecular and cellular alterations associated with psychiatric disorders.
+
+The PsychAD atlas provides a population scale framework for investigating cell-type-specific transcriptional alterations in the human prefrontal cortex [1].
+
+Q4 investigates inferred intercellular communication by integrating transcriptomic information with established molecular interaction databases.
+
+CellChat estimates protein-mediated ligand receptor communication and organizes these interactions into signaling pathways and cellular networks [2,3]. NeuronChat provides a complementary framework for neural-specific communication, including neurotransmitter-associated signaling [4].
+
+Together, these approaches enable the investigation of shared and distinct communication patterns across SCZ and BD, from global network organization to specific molecular interactions.
+
+
+## Analytical strategy
+
+Two complementary computational frameworks are applied to the PsychAD HBCC cohort.
+
+**CellChat : Primary communication analysis**
+
+CellChat is used to infer protein-mediated ligand–receptor interactions between neuronal, glial and vascular-associated populations.
+
+The analysis progresses from global communication networks to neuronal–glial interactions, signaling pathways and individual ligand receptor pairs.
+
+**NeuronChat : Complementary neural specific analysis**
+
+NeuronChat extends this investigation to neural-specific communication, with particular attention to GABAergic and glutamatergic signaling.
+
+**Common framework**
+
+Both methods use the same donor-aware, balanced nucleus subsample and identical population eligibility criteria across diagnostic groups.
+
+Separate networks are inferred for Control, SCZ and BD using consistent method specific parameters.
+
+CellChat and NeuronChat provide complementary perspectives on the same transcriptomic observations rather than independent experimental validation.
+
+
+## Setup and parameters
+
+```{r setup}
+#| warning: false
+
+suppressPackageStartupMessages({
+  library(Seurat)
+  library(SeuratObject)
+  library(CellChat)
+  library(NeuronChat)
+  library(ggplot2)
+  library(knitr)
+  library(here)})
+
+source(here::here("02_CODE", "scripts", "utils_figures.R"))
+col_q4 <- unname(project_colours$Q4["dark"])
+col_groups <- c(Control = "grey60", col_disease[c("SCZ", "BD")])
+
+seed <- 28
+set.seed(seed)
+
+#Population selection
+min_nuclei_group <- 100
+min_donors_group <- 20
+target_nuclei <- 100
+
+#CellChat inference parameters
+n_permutations <- 100
+min_cells <- 10
+
+#Memory management
+future::plan("sequential")
+
+out_dir <- here::here("03_RESULTS", "Q4_cell_communication")
+fig_dir <- here::here("04_FIGURES", "Q4_cell_communication")
+
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
+dir.create(fig_dir, recursive = TRUE, showWarnings = FALSE)
+
+theme_set(theme_project(base_size = 11) + theme(plot.title = element_text(hjust = 0.5), plot.subtitle = element_text(hjust = 0.5)))
+
+```
+
+```{r q4_plan_diagram}
+#| echo: false
+#| fig-width: 16
+#| fig-height: 7
+#| fig-cap: "Analytical framework used to investigate inferred cell-cell communication across diagnostic groups"
+
+cols <- data.frame(head = c("Part A", "Part B", "Part C", "Part D"), sub = c("Data preparation", "CellChat", "NeuronChat", "Integration"),
+                   fill = rep(unname(project_colours$Q4["light"]), 4), border = rep(col_q4, 4))
+boxes <- data.frame(col = c(1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4),
+                    step = c("A1", "A2", "A3", "B1", "B2", "B3", "C1", "C2", "C3","D1", "D2"),
+  text = c("Validate Seurat\ninput and metadata", "Select eligible\ncell subclasses", "Donor-aware\nbalanced sampling", "Infer communication\nnetworks",
+           "Compare neuronal–glial\ncommunication", "Identify pathways\nand LR interactions", "Infer neural-specific\ncommunication", "Investigate GABA\nand glutamate", 
+           "Compare neurotransmitter\nnetworks", "Integrate\nmolecular findings", "Discuss evidence\nand limitations"),
+  out = rep("", 11))
+
+p_workflow <- plot_reasoning_diagram(cols = cols, boxes = boxes, conclusion = "H2: Shared and distinct patterns of inferred communication", 
+                                     title = "How the notebook answers Q4", subtitle = "From nucleus-level expression to molecular communication")
+print(p_workflow)
+
+```
+
+
+## Analysis parameters and methodological choices
+
+The following parameters were defined to balance biological representation, reproducibility and computational feasibility.
+
+The same sampling strategy and CellChat inference settings are applied across Control, SCZ and BD to support consistent network comparisons.
+
+| Parameter | Value | Why |
+|---|---|---|
+| `seed` | 28 | A fixed random seed is used for all donor-aware sampling operations and CellChat inference to ensure reproducibility. |
+| `min_nuclei_group` | 100 | Requires sufficient nuclei per subclass and diagnostic condition before communication inference. |
+| `min_donors_group` | 20 | Ensures that each retained subclass is represented across multiple biological donors, limiting reliance on a small number of individuals. |
+| `target_nuclei` | 100 | Balances nucleus counts across subclasses and diagnoses while reducing memory requirements for local computation. |
+| `sampling_method` | Donor-aware | Prioritizes representation across contributing donors rather than allowing highly sampled donors to dominate the selected cells. |
+| `CellChatDB` | Human, protein-mediated interactions | Includes secreted signaling, cell–cell contact and extracellular matrix–receptor interactions. Non-protein signaling is excluded from the primary analysis. |
+| `type` | `triMean` | Robust estimation of average expression within cell groups, favoring stronger and more consistently expressed ligand–receptor interactions. |
+| `nboot` | 100 | Uses the standard number of CellChat permutations to assess inferred communication probabilities. |
+| `seed.use` | 2026 | Explicitly controls the random permutations performed by CellChat. |
+| `population.size` | `FALSE` | Prevents inferred communication strengths from being weighted by cell population proportions, which were artificially balanced during sampling. |
+| `min.cells` | 10 | Retains the standard minimum cell-count safeguard, although all selected subclasses already contain 100 nuclei per diagnosis. |
+| `NeuronChat` | Human database, `M = 100` | Complementary inference of neural-specific communication, including GABAergic and glutamatergic signaling. |
+| `future::plan` | `sequential` | Avoids parallel memory duplication and facilitates execution with limited RAM. |
+
+::: {.callout-note title="Methodological considerations"}
+The minimum nucleus and donor thresholds, as well as the balanced sampling size, were selected as pragmatic criteria for the present dataset and computational environment. They should not be interpreted as universal CellChat recommendations.
+
+The `triMean` estimator prioritizes robustly expressed interactions but may miss biologically relevant signaling involving sparsely detected ligands or receptors, particularly in single-nucleus RNA-seq data.
+
+The same inference parameters are used across diagnoses. Nevertheless, equal nucleus counts do not eliminate differences in donor composition, genetic ancestry or other potential confounders.
+
+Finally, CellChat permutation-based significance does not provide donor-level statistical evidence of communication differences between diagnostic groups. Network comparisons are therefore interpreted as exploratory.
+:::
+
+# PART A - Data preparation and population selection
+
+## A1. Data validation
+
+The Seurat object generated during preprocessing is reused without redownloading the original PsychAD dataset. Its presence and size are verified before loading it into memory.
+
+```{r input_setup}
+
+seurat_file <- here::here("01_DATA", "processed", "seurat_object_HBCC_224donors.rds")
+
+if (!file.exists(seurat_file)) {stop("Seurat input file not found : ", seurat_file)}
+
+input_size_gb <- file.info(seurat_file)$size / 1024^3
+
+cat("Seurat input :", basename(seurat_file))
+cat("File size :", round(input_size_gb, 2), "GB")
+
+```
+
+The object is checked for required donor and cell population metadata. The availability of normalized RNA expression is also verified before CellChat inference.
+
+```{r seurat_validation}
+#| message: false
+#| warning: false
+
+obj <- readRDS(seurat_file)
+
+meta_q4 <- obj[[]]
+
+required_metadata <- c("donor_id",
+                       "group",
+                       "subclass",
+                       "age",
+                       "sex",
+                       "ancestry")
+
+stopifnot(all(required_metadata %in% colnames(meta_q4)),
+          nrow(meta_q4) == ncol(obj),
+          identical(rownames(meta_q4), colnames(obj)),
+          !anyNA(meta_q4[, required_metadata]),
+          "RNA" %in% SeuratObject::Assays(obj))
+
+#Standardize diagnosis labels
+group_levels <- c("Control", "SCZ", "BD")
+
+meta_q4$group <- factor(as.character(meta_q4$group), levels = group_levels)
+
+#Check that each donor belongs to one diagnosis
+donor_info <- unique(meta_q4[, c("donor_id", "group")])
+stopifnot(!anyDuplicated(donor_info$donor_id))
+
+#Inspect expression layers without converting to dense
+rna_layers <- SeuratObject::Layers(obj[["RNA"]])
+
+input_summary <- data.frame(Characteristic = c("Nuclei",
+                                               "Unique donors",
+                                               "Annotated subclasses",
+                                               "RNA genes",
+                                               "Seurat object size (MB)",
+                                               "Normalized RNA layer available"),
+                            Value = c(ncol(obj),
+                                      nrow(donor_info),
+                                      length(unique(meta_q4$subclass)),
+                                      nrow(obj[["RNA"]]),
+                                      round(as.numeric(object.size(obj)) / 1024^2, 1),
+                                      "data" %in% rna_layers))
+
+knitr::kable(input_summary, caption = "Summary of the preprocessed Seurat input for Q4")
+
+cat("Available RNA layers :", paste(rna_layers, collapse = ", "))
+
+```
+::: {.callout-tip title="Interpretation"}
+The preprocessed Seurat object contains 44 588 nuclei from 224 donors, covering 27 annotated cell subclasses and 34 176 genes.
+The normalized RNA expression layer is available, confirming that the object contains the expression data required for the planned CellChat analysis. No additional preprocessing of the original HBCC dataset is needed at this stage.
+:::
+
+## A2. Population eligibility
+
+Because diagnostic groups contain different numbers of donors, cell population availability is examined before communication inference.
+
+The number of nuclei and the number of contributing donors are reported separately for each diagnostic group.
+
+```{r q4_population_availability}
+
+#Nuclei and unique donors per diagnosis
+nuclei_by_group <- table(factor(meta_q4$group, levels = group_levels))
+donors_by_group <- table(factor(donor_info$group, levels = group_levels))
+group_summary <- data.frame(Diagnosis = group_levels, Donors = as.integer(donors_by_group), Nuclei = as.integer(nuclei_by_group))
+
+knitr::kable(group_summary, caption = "Donor and nucleus representation by diagnostic group")
+
+#Verify the preprocessing subsampling limit
+nuclei_per_donor <- table(meta_q4$donor_id)
+cat("Maximum nuclei per donor:", max(nuclei_per_donor))
+stopifnot(max(nuclei_per_donor) <= 200)
+
+#Number of nuclei per subclass and diagnosis
+nuclei_table <- table(meta_q4$subclass, meta_q4$group)
+
+#Number of distinct donors contributing to each subclass
+donor_subclass <- unique(meta_q4[, c("donor_id", "subclass", "group")])
+
+donor_table <- table(donor_subclass$subclass, donor_subclass$group)
+
+subclass_availability <- data.frame(Subclass = rownames(nuclei_table),
+                                    Nuclei_Control = as.integer(nuclei_table[, "Control"]),
+                                    Nuclei_SCZ = as.integer(nuclei_table[, "SCZ"]),
+                                    Nuclei_BD = as.integer(nuclei_table[, "BD"]),
+                                    Donors_Control = as.integer( donor_table[rownames(nuclei_table), "Control"]),
+                                    Donors_SCZ = as.integer( donor_table[rownames(nuclei_table), "SCZ"]),
+                                    Donors_BD = as.integer( donor_table[rownames(nuclei_table), "BD"]))
+
+rownames(subclass_availability) <- NULL
+
+knitr::kable(subclass_availability, caption = "Nucleus and donor availability per cell subclass and diagnosis")
+
+```
+
+::: {.callout-important title="Decision before CellChat inference"}
+Cell subclass representation varies substantially across diagnostic groups, both in the number of nuclei and the number of contributing donors.
+
+Major populations are well represented across all three conditions. For example, astrocytes contribute 2 975, 1 469 and 1 498 nuclei in Control, SCZ and BD, while oligodendrocytes contribute 7 074, 2 990 and 2 285 nuclei.
+
+Microglia, a population of particular interest following Q1 and Q2, are represented by 1 032 control, 244 SCZ and 352 BD nuclei, contributed by 114, 42 and 44 donors.
+
+In contrast, rare populations such as EN_L5_ET, PVM, Adaptive and SMC show limited nucleus representation in at least one diagnostic group, potentially compromising reliable communication inference.
+
+These results support prioritizing sufficiently represented neuronal and glial populations for the primary CellChat analysis.
+
+Raw nucleus counts are influenced by diagnostic-group size and the preprocessing strategy, they do not serve as direct evidence of disease-related changes in cell abundance.
+
+:::
+
+
+::: {.callout-note title="Principle"}
+CellChat inference requires sufficiently represented populations to estimate ligand–receptor communication from gene expression.
+
+The preprocessed Seurat object contains 44 588 nuclei from 224 donors, but cell subclass representation is unequal across diagnostic groups.
+
+For the initial analysis, a cell subclass is retained if it contains at least **100 nuclei and 20 contributing donors in each diagnostic group**.
+
+These criteria are applied to the Seurat object.
+:::
+
+```{r q4_population_selection}
+#| output: false
+#| message: false
+
+#Apply representation criteria across all diagnoses
+keep_population <- with(subclass_availability,
+                        pmin(Nuclei_Control, Nuclei_SCZ, Nuclei_BD) >= min_nuclei_group & pmin(Donors_Control, Donors_SCZ, Donors_BD) >= min_donors_group)
+
+retained_q4 <- sort(subclass_availability$Subclass[keep_population])
+excluded_q4 <- sort(subclass_availability$Subclass[!keep_population])
+
+```
+
+## A3. Donor aware nucleus sampling
+
+::: {.callout-note title="Principle"}
+To improve comparability across diagnostic groups and reduce memory requirements, a fixed number of nuclei is selected per retained subclass and condition.
+
+Sampling proceeds in rounds across contributing donors, so that additional nuclei are drawn only after available donors have been represented. This reduces, but does not eliminate, unequal donor contributions.
+
+The same sampling procedure and random seed are used for all three diagnostic groups.
+:::
+
+```{r q4_balanced_sampling}
+#| output: false
+#| message: false
+
+sample_by_donor <- function(d, n_target, seed) {set.seed(seed)
+  #Nucleus identifiers grouped by donor
+  donor_cells <- split(rownames(d), as.character(d$donor_id))
+  #Randomize nuclei within each donor
+  donor_cells <- lapply(donor_cells, sample)
+  selected <- character(0)
+
+  #Sampling across donors
+  for (round_id in seq_len(max(lengths(donor_cells)))) {
+    available <- names(donor_cells)[lengths(donor_cells) >= round_id]
+    available <- sample(available, length(available))
+    selected <- c(selected, vapply(available, function(id) donor_cells[[id]][round_id], character(1)))
+    if (length(selected) >= n_target) break}
+
+  stopifnot(length(selected) >= n_target)
+
+  selected[seq_len(n_target)]}
+
+#Generate a reproducible selection for each condition
+sampled_cells <- list()
+
+for (gr in group_levels) {
+  selected_group <- character(0)
+  for (sc in retained_q4) {
+    d <- meta_q4[meta_q4$group == gr & meta_q4$subclass == sc, , drop = FALSE]
+    seed_value <- seed
+    selected_group <- c(selected_group, sample_by_donor(d, n_target = target_nuclei, seed = seed_value))}
+  sampled_cells[[gr]] <- selected_group}
+
+#Preserve the selected nucleus and donor identities
+sampled_meta <- meta_q4[unlist(sampled_cells, use.names = FALSE), c("donor_id", "group", "subclass"), drop = FALSE]
+
+stopifnot(!anyDuplicated(rownames(sampled_meta)), all(table(droplevels(factor(sampled_meta$group)), droplevels(factor(sampled_meta$subclass))) == target_nuclei))
+
+saveRDS(sampled_meta, file.path(out_dir, "Q4_sampling_manifest.rds"))
+
+```
+
+## A4. Prepare expression inputs 
+
+CellChat requires normalized expression values and cell population annotations.
+
+Rather than retaining the complete Seurat object during communication inference, normalized RNA expression is extracted for the selected nuclei and saved separately for each diagnostic group.
+
+```{r q4_prepare_cellchat_inputs}
+#| message: false
+#| warning: false
+
+#Extract normalized RNA layer
+rna_data <- SeuratObject::LayerData(obj, assay = "RNA", layer = "data")
+
+stopifnot(inherits(rna_data, "sparseMatrix"), !anyDuplicated(rownames(rna_data)))
+
+for (gr in group_levels) {
+  cells <- sampled_cells[[gr]]
+  expression <- rna_data[ , cells, drop = FALSE]
+  metadata <- sampled_meta[cells, , drop = FALSE]
+  metadata$labels <- factor(metadata$subclass, levels = retained_q4)
+
+  saveRDS(list(expression = expression, metadata = metadata), file.path(out_dir, paste0("CellChat_input_", gr, ".rds")))
+  rm(expression, metadata)}
+
+rm(rna_data, obj) #free the large Seurat object from memory
+invisible(gc(verbose = FALSE))
+
+```
+
+```{r q4_sampling_summary}
+#| echo: false
+
+sampling_summary <- data.frame(Characteristic = c("Retained subclasses",
+                                                  "Excluded subclasses",
+                                                  "Nuclei per subclass and diagnosis",
+                                                  "Nuclei per diagnosis",
+                                                  "Total sampled nuclei"),
+                               Value = c(length(retained_q4),
+                                         length(excluded_q4),
+                                         target_nuclei,
+                                         target_nuclei * length(retained_q4),
+                                         sum(lengths(sampled_cells))))
+
+knitr::kable(sampling_summary, caption = "Summary of the donor-aware sampling strategy for CellChat")
+
+```
+
+::: {.callout-tip title="Interpretation"}
+After applying the minimum representation criteria, **17 of the 27 annotated cell subclasses** were retained for the initial CellChat analysis.
+
+The donor-aware sampling strategy selected **100 nuclei per subclass and diagnostic group**, resulting in **1 700 nuclei per condition** and **5 100 nuclei overall**.
+
+This balanced subset preserves major neuronal, glial and vascular-associated populations while substantially reducing memory requirements.
+
+Although nucleus counts are equalized across diagnostic groups, differences in donor composition and genetic ancestry remain. Therefore, subsequent communication network comparisons will be considered exploratory.
+:::
+
+```{r q4_sampled_donor_summary}
+#| echo: true
+
+sampled_donors <- unique(sampled_meta[, c("donor_id", "group", "subclass")])
+sampled_donor_table <- table(droplevels(factor(sampled_donors$subclass)), droplevels(factor(sampled_donors$group)))
+
+knitr::kable(as.data.frame.matrix(sampled_donor_table), caption = "Number of contributing donors after balanced nucleus sampling")
+
+```
+::: {.callout-tip title="Interpretation"}
+
+The balanced subsample retains broad donor representation across the 17 selected cell subclasses, with 82 to 100 contributing donors in controls, 31 to 49 in SCZ and 40 to 53 in BD.
+
+All available donors within the retained subclasses are represented in the SCZ and BD subsamples.
+
+The donor-aware sampling strategy therefore limits the overrepresentation of highly sampled individuals while maintaining equal nucleus counts across diagnostic groups.
+
+However, balancing nucleus counts does not equalize the number of biological donors or account for donor-level heterogeneity and potential confounding factors.
+
+:::
+
+# PART B - CellChat communication analysis
+
+## B1. CellChat communication inference
+
+::: {.callout-note title="Principle"}
+
+CellChat infers potential ligand–receptor communication networks independently in Control, SCZ and BD.
+
+The same eligible cell subclasses, balanced nucleus sampling strategy, ligand–receptor database and inference parameters are used across all diagnostic groups.
+
+The analysis includes secreted signaling, cell–cell contact and extracellular matrix receptor interactions.
+
+:::
+
+```{r cellchat_all_groups}
+#| output: false
+#| message: true
+#| warning: true
+
+CellChatDB.use <- CellChat::subsetDB(CellChatDB.human)
+
+for (gr in group_levels) {
+  output_file <- file.path(out_dir, paste0("CellChat_", gr, ".rds"))
+  input <- readRDS(file.path(out_dir, paste0("CellChat_input_", gr, ".rds")))
+
+  stopifnot(identical(colnames(input$expression), rownames(input$metadata)), "labels" %in% names(input$metadata))
+
+  if (params$recompute_cellchat) {
+    message("Inferring CellChat network : ", gr)
+    
+    cellchat <- CellChat::createCellChat(object = input$expression, meta = input$metadata, group.by = "labels")
+    cellchat@DB <- CellChatDB.use
+    cellchat <- CellChat::subsetData(cellchat)
+    cellchat <- CellChat::identifyOverExpressedGenes(cellchat)
+    cellchat <- CellChat::identifyOverExpressedInteractions(cellchat)
+    cellchat <- CellChat::computeCommunProb(cellchat, type = "triMean", nboot = n_permutations, seed.use = seed, population.size = FALSE)
+    cellchat <- CellChat::filterCommunication(cellchat, min.cells = min_cells)
+    cellchat <- CellChat::computeCommunProbPathway(cellchat)
+    cellchat <- CellChat::aggregateNet(cellchat)
+    saveRDS(cellchat, output_file)
+
+  } else { #if the RDS file already exists
+    stopifnot(file.exists(output_file))
+    cellchat <- readRDS(output_file)
+    message("Reading saved CellChat network : ", gr)}
+
+  #Validate network inputs and population identities
+  stopifnot(inherits(cellchat, "CellChat"), identical(colnames(cellchat@data), colnames(input$expression)), isTRUE(all.equal(cellchat@data, input$expression)),
+            identical(as.character(cellchat@idents), as.character(input$metadata$labels)), setequal(cellchat@DB$interaction$interaction_name, CellChatDB.use$interaction$interaction_name),
+            setequal(rownames(cellchat@net$count), retained_q4), setequal(colnames(cellchat@net$count), retained_q4))
+
+  rm(input, cellchat)
+  invisible(gc(verbose = FALSE))}
+
+```
+
+The inferred networks are summarized using the number of ligand-receptor links, active sender-receiver pairs and detected signaling pathways.
+
+```{r cellchat_network_summary}
+#| echo: false
+#| message: false
+#| warning: false
+
+network_summary <- list()
+
+for (gr in c("Control", "SCZ", "BD")) {
+  cellchat <- readRDS(file.path(out_dir, paste0("CellChat_", gr, ".rds")))
+  network_summary[[gr]] <- data.frame(Diagnosis = gr,
+                                      Subclasses = length(levels(cellchat@idents)),
+                                      LR_links = sum(cellchat@net$count),
+                                      Active_pairs = sum(cellchat@net$count > 0),
+                                      Signaling_pathways = length(cellchat@netP$pathways))
+  
+  rm(cellchat)
+  invisible(gc(verbose = FALSE))}
+
+network_summary <- do.call(rbind, network_summary)
+rownames(network_summary) <- NULL
+
+#See percentage of active pairs
+network_summary$Possible_pairs <- network_summary$Subclasses^2
+network_summary$Active_pairs_pct <- round(100 * network_summary$Active_pairs / network_summary$Possible_pairs, 1)
+
+knitr::kable(network_summary, caption = "CellChat-inferred communication networks across diagnostic groups")
+
+write.csv(network_summary, file.path(out_dir, "Q4_network_summary.csv"), row.names = FALSE)
+```
+
+::: {.callout-tip title="Interpretation"}
+
+All three diagnostic groups exhibit fully connected inferred communication networks at the cell-subclass level, with 289 active directed sender–receiver pairs out of 289 possible pairs, including within-subclass interactions.
+
+Nevertheless, the number of inferred ligand-receptor links decreases from 25 104 in controls to 24 025 in SCZ (-4.3%) and 22,152 in BD (-11.8%).
+
+The number of detected signaling pathways also decreases, from 94 in controls to 92 in SCZ and 90 in BD.
+
+These observations suggest that preserved connectivity at the cell subclass level can coexist with a reduction in the diversity of inferred molecular interactions.
+
+Subsequent analyses therefore investigate whether these differences involve specific cellular populations and signaling mechanisms.
+
+:::
+
+## B2. Global communication network comparison
+
+::: {.callout-note title="Principle"}
+Global network summaries conceal differences between sender-receiver populations.
+
+To investigate these differences, we extract two measures from each CellChat object :
+
+- **Interaction count : ** number of inferred ligand–receptor links between each directed sender–receiver pair.
+- **Interaction strength : ** sum of inferred communication probabilities across those links.
+
+SCZ and BD are compared separately with the control reference network. All comparisons use the same 17 cell subclasses.
+:::
+
+```{r extract_networks}
+
+#| output: false
+#| message: false
+
+diagnoses <- c("Control", "SCZ", "BD")
+networks <- list()
+cell_order <- NULL
+
+for (gr in diagnoses) {
+  cellchat <- readRDS(file.path(out_dir, paste0("CellChat_", gr, ".rds")))
+  count_mat <- cellchat@net$count
+  weight_mat <- cellchat@net$weight
+
+  if (is.null(cell_order)) {cell_order <- order_cell_types(rownames(count_mat))}
+  
+  stopifnot(setequal(rownames(count_mat), cell_order),
+            setequal(colnames(count_mat), cell_order),
+            setequal(rownames(weight_mat), cell_order),
+            setequal(colnames(weight_mat), cell_order))
+  
+  networks[[gr]] <- list(count = count_mat[cell_order, cell_order],
+                         weight = weight_mat[cell_order, cell_order])
+  
+  rm(cellchat, count_mat, weight_mat)
+  invisible(gc(verbose = FALSE))}
+
+#One row per sender-receiver pair
+pairwise_network <- expand.grid(Sender = cell_order, Receiver = cell_order, stringsAsFactors = FALSE)
+
+for (gr in diagnoses) {
+  pairwise_network[[paste0("Count_", gr)]] <- as.vector(networks[[gr]]$count)
+  pairwise_network[[paste0("Weight_", gr)]] <- as.vector(networks[[gr]]$weight) }
+
+#Diagnostic differences relative to controls
+for (gr in c("SCZ", "BD")) {
+  pairwise_network[[paste0("Delta_Count_", gr)]] <- pairwise_network[[paste0("Count_", gr)]] - pairwise_network$Count_Control
+  pairwise_network[[paste0("Delta_Weight_", gr)]] <- pairwise_network[[paste0("Weight_", gr)]] - pairwise_network$Weight_Control}
+
+write.csv(pairwise_network, file.path(out_dir, "Q4_pairwise_network_comparison.csv"), row.names = FALSE)
+
+```
+
+We will now visualize differences in interaction counts and communication strengths between each psychiatric condition and controls.
+
+Positive values indicate higher inferred communication in the disease group, whereas negative values indicate lower inferred communication relative to controls.
+
+
+```{r network_heatmaps}
+#| warning: false
+#| message: false
+#| fig-width: 13
+#| fig-height: 7
+
+plot_network_difference <- function(data, measure, legend_title) {
+
+  plot_data <- rbind(data.frame(Sender = data$Sender, Receiver = data$Receiver,
+                                Difference = data[[paste0("Delta_", measure, "_SCZ")]], Contrast = "SCZ vs Control"),
+    data.frame(Sender = data$Sender, Receiver = data$Receiver,
+               Difference = data[[paste0("Delta_", measure, "_BD")]], Contrast = "BD vs Control"))
+
+  plot_data$Sender <- factor(plot_data$Sender, levels = rev(cell_order))
+  plot_data$Receiver <- factor(plot_data$Receiver, levels = cell_order)
+  plot_data$Contrast <- factor(plot_data$Contrast, levels = c("SCZ vs Control", "BD vs Control"))
+
+  max_abs <- max(abs(plot_data$Difference), na.rm = TRUE)
+
+  if (max_abs == 0) max_abs <- 1
+
+  ggplot(plot_data, aes(Receiver, Sender, fill = Difference)) +
+    geom_tile(colour = "white", linewidth = 0.15) +
+    facet_wrap(~ Contrast, nrow = 1) +
+    scale_fill_gradient2(low = "#2166ac", mid = "white", high = "#b2182b", midpoint = 0, limits = c(-max_abs, max_abs), name = legend_title) +
+    coord_equal() +
+    labs(x = "Receiver", y = "Sender") +
+    theme_project() +
+    theme(axis.text.x = element_text(angle = 60, hjust = 1), panel.grid = element_blank(), legend.position = "right")}
+
+p_count <- plot_network_difference(pairwise_network, "Count", "Difference\nin LR count")
+p_weight <- plot_network_difference(pairwise_network, "Weight", "Difference\nin strength")
+
+print(p_count)
+print(p_weight)
+
+save_figure(p_count, "Q4_F01_Interaction_counts", fig_dir, width = 13, height = 7)
+save_figure(p_weight, "Q4_F02_Interaction_strength", fig_dir, width = 13, height = 7)
+
+```
+
+::: {.callout-note title="How to read Figures Q4-F01 and Q4-F02"}
+Rows represent sender populations and columns represent receiver populations. Communication is directional.
+
+Red indicates higher inferred communication relative to controls, blue indicates lower communication, and white indicates no difference.
+
+Figure Q4-F01 represents differences in the number of inferred ligand-receptor links, Figure Q4-F02 represents differences in their aggregate communication strength.
+
+:::
+
+::: {.callout-tip title="Interpretation"}
+
+The differential communication heatmaps reveal heterogeneous changes in inferred ligand–receptor counts and aggregate communication strengths across diagnostic groups.
+
+Even if all the sender–receiver pairs remain connected, the molecular interactions contributing to their communication differ relative to controls.
+
+The reduction in total inferred ligand–receptor links is more pronounced in BD than in SCZ, suggesting a greater overall reduction in the detected molecular interaction repertoire.
+
+:::
+
+## B3. Neuronal-glial communication
+
+This analysis focuses on communication between excitatory or inhibitory neurons and major glial populations.
+
+Both neuronal to glial and glial to neuronal signaling directions are considered.
+
+```{r neuron_glia_comparison}
+#| echo: false
+#| message: false
+
+neuronal_cells <- cell_order[grepl("^(EN_|IN_)", cell_order)]
+glial_cells <- intersect(c("Astro", "Micro", "Oligo", "OPC"), cell_order)
+
+neuron_glia <- subset(pairwise_network, (Sender %in% neuronal_cells & Receiver %in% glial_cells) | (Sender %in% glial_cells & Receiver %in% neuronal_cells))
+
+#Rank pairs by their largest absolute difference
+neuron_glia$Max_abs_difference <- pmax(abs(neuron_glia$Delta_Weight_SCZ), abs(neuron_glia$Delta_Weight_BD))
+neuron_glia <- neuron_glia[order(-neuron_glia$Max_abs_difference), ]
+
+write.csv(neuron_glia, file.path(out_dir, "Q4_neuron_glia_comparison.csv"), row.names = FALSE)
+
+top_neuron_glia <- head(neuron_glia[ , c("Sender", "Receiver", "Delta_Weight_SCZ", "Delta_Weight_BD")], 10)
+top_neuron_glia[, 3:4] <- round(top_neuron_glia[, 3:4], 4)
+
+knitr::kable(top_neuron_glia, caption = "Ten neuronal–glial sender–receiver pairs with the largest absolute changes in inferred communication strength", row.names = FALSE)
+
+```
+
+::: {.callout-tip title="Interpretation"}
+
+The ten highest-ranked neuronal-glial sender receiver pairs exhibit reduced inferred communication strength in both SCZ and BD, with larger decreases in BD.
+
+Oligodendrocyte precursor cells (OPCs) are involved in eight of these ten pairs, highlighting their prominent representation among the prioritized communication differences.
+
+The largest reductions involve OPC-to-EN_L2_3_IT communication (-0.7702 in SCZ and -1.4041 in BD), followed by IN_ADARB2 to OPC and OPC to EN_L6_IT_1 signaling.
+
+Both excitatory and inhibitory neuronal populations are involved, suggesting that the inferred differences are not restricted to a single neuronal class or signaling direction.
+
+Astrocyte associated communication with IN_SST and EN_L2_3_IT neurons also contributes to the shared pattern.
+
+These observations prioritize OPC associated neuronal-glial signaling for molecular characterization, while remaining descriptive and conditional on the selected nucleus subsample.
+
+:::
+
+## B4. Signaling pathways and ligand–receptor interactions
+
+::: {.callout-note title="Principle"}
+
+To investigate the molecular differences of neuronal–glial communication, the three highest-ranked sender receiver pairs from the preceding analysis are selected.
+
+The selection is based on the largest absolute difference in inferred communication strength observed in either diagnostic comparison relative to controls.
+
+Signaling pathways and individual ligand receptor interactions are extracted for the selected pairs.
+
+:::
+
+```{r extract_signaling}
+#| output: false
+#| message: false
+
+n_focus_pairs <- 3
+focus_pairs <- head(neuron_glia[, c("Sender", "Receiver")], n_focus_pairs)
+rownames(focus_pairs) <- NULL
+stopifnot(nrow(focus_pairs) > 0)
+
+diagnoses <- c("Control", "SCZ", "BD")
+
+pair_keys <- paste(focus_pairs$Sender, focus_pairs$Receiver, sep = "|")
+
+lr_results <- list()
+pathway_results <- list()
+
+for (gr in diagnoses) {
+  cellchat <- readRDS(file.path(out_dir, paste0("CellChat_", gr, ".rds")))
+
+  #Extract ligand-receptor interactions
+  lr <- CellChat::subsetCommunication(cellchat,
+                                      slot.name = "net",
+                                      sources.use = unique(focus_pairs$Sender),
+                                      targets.use = unique(focus_pairs$Receiver))
+
+  lr <- lr[paste(lr$source, lr$target, sep = "|") %in% pair_keys, c("source", "target", "ligand", "receptor", "interaction_name", "pathway_name", "prob"), drop = FALSE]
+  lr$Diagnosis <- gr
+  lr_results[[gr]] <- lr
+
+  #Extract signaling pathways
+  pathways <- CellChat::subsetCommunication(cellchat, slot.name = "netP", sources.use = unique(focus_pairs$Sender), targets.use = unique(focus_pairs$Receiver))
+  pathways <- pathways[paste(pathways$source, pathways$target, sep = "|") %in% pair_keys, c("source", "target", "pathway_name", "prob"), drop = FALSE]
+  pathways$Diagnosis <- gr
+  pathway_results[[gr]] <- pathways
+
+  rm(cellchat, lr, pathways)
+  invisible(gc(verbose = FALSE))}
+
+lr_results <- do.call(rbind, lr_results)
+pathway_results <- do.call(rbind, pathway_results)
+
+#Compare pathway probabilities between conditions
+pathway_comparison <- reshape(pathway_results, idvar = c("source", "target", "pathway_name"), timevar = "Diagnosis", direction = "wide")
+
+#Missing inferred pathways are assigned zero probability
+for (gr in diagnoses) {
+  column <- paste0("prob.", gr)
+  if (!column %in% names(pathway_comparison)) {pathway_comparison[[column]] <- 0}
+  pathway_comparison[[column]][is.na(pathway_comparison[[column]])] <- 0}
+
+pathway_comparison$Delta_SCZ <- pathway_comparison$prob.SCZ - pathway_comparison$prob.Control
+pathway_comparison$Delta_BD <- pathway_comparison$prob.BD - pathway_comparison$prob.Control
+pathway_comparison$Max_abs_change <- pmax(abs(pathway_comparison$Delta_SCZ), abs(pathway_comparison$Delta_BD))
+pathway_comparison <- pathway_comparison[order(-pathway_comparison$Max_abs_change),]
+
+write.csv(pathway_comparison, file.path(out_dir, "Q4_targeted_pathway_comparison.csv"), row.names = FALSE)
+
+#Compare ligand-receptor probabilities
+lr_comparison <- reshape(lr_results, idvar = c("source", "target", "ligand", "receptor", "interaction_name", "pathway_name"), timevar = "Diagnosis", direction = "wide")
+
+for (gr in diagnoses) {
+  column <- paste0("prob.", gr)
+  if (!column %in% names(lr_comparison)) {lr_comparison[[column]] <- 0}
+  lr_comparison[[column]][is.na(lr_comparison[[column]])] <- 0}
+
+lr_comparison$Delta_SCZ <- lr_comparison$prob.SCZ - lr_comparison$prob.Control
+lr_comparison$Delta_BD <- lr_comparison$prob.BD - lr_comparison$prob.Control
+lr_comparison$Max_abs_change <- pmax(abs(lr_comparison$Delta_SCZ), abs(lr_comparison$Delta_BD))
+lr_comparison <- lr_comparison[order(-lr_comparison$Max_abs_change),]
+
+write.csv(lr_comparison, file.path(out_dir, "Q4_targeted_LR_comparison.csv"), row.names = FALSE)
+```
+
+
+```{r selected_focus_pairs}
+#| echo: false
+
+knitr::kable(focus_pairs, caption = "Data-driven selection of neuronal–glial pairs", row.names = FALSE)
+
+```
+
+
+The pathways are ranked according to the largest absolute difference in inferred communication probability observed in either diagnostic comparison.
+
+```{r pathway_summary}
+#| echo: false
+
+top_pathways <- head(pathway_comparison[ , c("source", "target", "pathway_name", "Delta_SCZ", "Delta_BD")], 10)
+top_pathways[, 4:5] <- round(top_pathways[, 4:5], 4)
+
+rownames(top_pathways) <- NULL
+
+knitr::kable(top_pathways, caption = "Top ten signaling pathways contributing to differences in selected neuronal-glial interactions")
+
+```
+
+::: {.callout-tip title="Interpretation"}
+
+Pathway-level analysis highlights NRXN, PTPR, NEGR and NRG signaling among the major contributors to the prioritized neuronal-glial communication differences.
+
+NRXN signaling from OPCs to EN_L2_3_IT neurons exhibits the largest reduction in inferred communication probability in both SCZ (-0.3877) and BD (-0.6227).
+
+PTPR signaling from IN_ADARB2 neurons to OPCs decreases in both disorders, with a larger reduction in BD.
+
+NRXN and NEGR signaling from OPCs to EN_L6_IT_1 neurons remains relatively unchanged in SCZ but decreases in BD, revealing diagnosis-dependent differences within otherwise shared signaling systems.
+
+NRG and Netrin signaling additionally highlight potential contributions of neuron–glia trophic signaling and cellular guidance mechanisms.
+
+These findings implicate adhesion, recognition and intercellular signaling mechanisms as candidate contributors to the inferred OPC-associated communication alterations.
+
+These pathway-level differences do not establish functional impairment or statistically significant diagnostic effects.
+
+:::
+
+
+```{r ligand_receptor_summary}
+#| echo: false
+
+top_lr <- head(lr_comparison[ , c("source", "target", "ligand", "receptor", "pathway_name", "Delta_SCZ", "Delta_BD")], 10)
+top_lr[, 6:7] <- round(top_lr[, 6:7], 4)
+
+rownames(top_lr) <- NULL
+
+knitr::kable(top_lr, caption = "Top ten ligand-receptor interactions with the largest absolute changes in inferred communication probability")
+
+```
+
+::: {.callout-tip title="Interpretation"}
+
+The ligand-receptor analysis identifies molecularly heterogeneous changes underlying the prioritized neuronal–glial communication patterns.
+
+Shared reductions are observed for LRFN5–PTPRD communication from IN_ADARB2 neurons to OPCs and NRXN1–CLSTN2 communication from OPCs to EN_L2_3_IT neurons.
+
+These interactions highlight candidate adhesion-associated mechanisms that may contribute to altered neuronal–glial recognition and organization.
+
+NEGR1-NEGR1 signaling from OPCs to EN_L6_IT_1 neurons shows a particularly pronounced reduction in BD (-0.2700), whereas the corresponding difference is small in SCZ (-0.0070).
+
+NRG1-ERBB4 communication from IN_ADARB2 neurons to OPCs also exhibits a larger reduction in BD, highlighting a candidate mechanism involving neuregulin-associated signaling.
+
+Conversely, NRXN3–CLSTN2 and FLRT2–UNC5C communication from OPCs to EN_L6_IT_1 neurons increases in both disorders.
+
+These contrasting directions suggest a selective redistribution of inferred molecular interactions rather than a uniform reduction of neuronal–glial signaling.
+
+The prioritized ligand-receptor pairs constitute candidates for further investigation, but their inferred probabilities do not demonstrate physical binding, differential expression of individual partners or functional synaptic alterations.
+
+:::
+
+The following plots visualize ligand-receptor interactions across selected neuronal and oligodendrocyte-lineage populations.
+
+
+```{r lr_bubble_plots}
+#| echo: false
+#| warning: false
+#| fig-width: 12
+#| fig-height: 7
+
+top_lr_names <- head(unique(lr_comparison$interaction_name), 8) #select eight ligand–receptor interactions
+
+bubble_data <- subset(lr_results, interaction_name %in% top_lr_names)
+bubble_data$Pair <- paste(bubble_data$source, bubble_data$target, sep = " → ")
+bubble_data$LR <- paste(bubble_data$ligand, bubble_data$receptor, sep = " - ")
+bubble_data$Diagnosis <- factor(bubble_data$Diagnosis, levels = group_levels)
+bubble_data$Pair <- factor(bubble_data$Pair, levels = paste(focus_pairs$Sender, focus_pairs$Receiver, sep = " → "))
+
+p_lr <- ggplot(bubble_data,
+               aes(x = Diagnosis, y = LR, colour = prob, size = prob)) +
+  geom_point() +
+  facet_wrap(~ Pair, nrow = 1) +
+  scale_colour_gradient(low = "#d9efcf", high = col_q4, limits = c(0, max(bubble_data$prob)), name = "Communication\nprobability") +
+  scale_size_continuous(range = c(1.5, 6), guide = "none") +
+  labs(x = NULL, y = "Ligand–receptor interaction",
+       title = "Prioritized neuronal–glial communication", subtitle = "Comparison across diagnostic groups") +
+  theme_project() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1), panel.grid.minor = element_blank(), legend.position = "right")
+
+print(p_lr)
+
+save_figure(p_lr, "Q4_F03_LR_communication", fig_dir, width = 12, height = 7)
+
+```
+
+::: {.callout-note title="How to read Figure Q4-F03"}
+
+Each panel corresponds to one data-driven selected sender-receiver pair.
+
+Rows represent ligand–receptor interactions and columns represent diagnostic groups.
+
+Both bubble size and color intensity represent the inferred communication probability, using common scales across all panels.
+
+A missing bubble indicates that an interaction was not detected under the selected CellChat inference criteria.
+
+The figure does not display statistical significance of between-diagnosis differences.
+
+:::
+
+::: {.callout-tip title="Interpretation"}
+
+The bubble plot displays inferred communication probabilities within each diagnostic group.
+
+The common color and size scales facilitate comparisons across Control, SCZ and BD for the selected neuronal glial sender receiver pairs.
+
+These interactions reveal heterogeneous molecular patterns, including shared reductions, diagnosis-dependent differences and selected increases in communication probability.
+
+This heterogeneity indicates that lower aggregate communication strength may coexist with increased inferred signaling through specific ligand–receptor combinations.
+
+:::
+
+## B5. Global signaling pathway comparison
+
+::: {.callout-note title="Principle"}
+To complement the targeted neuronal-glial analysis, signaling pathways are compared across all retained cell subclasses.
+
+For each pathway, the total information flow is calculated by summing its inferred communication probabilities across all directed sender-receiver pairs.
+
+The comparison identifies pathways detected across multiple conditions and highlights differences in their overall inferred communication strengths.
+:::
+
+```{r global_pathway_comparison}
+
+#| output: false
+#| message: false
+
+diagnoses <- c("Control", "SCZ", "BD")
+pathway_flows <- list()
+
+for (gr in diagnoses) {
+  cellchat <- readRDS(file.path(out_dir, paste0("CellChat_", gr, ".rds")))
+  pathways <- cellchat@netP$pathways
+  probabilities <- cellchat@netP$prob
+
+  stopifnot(length(pathways) == dim(probabilities)[3])
+
+  pathway_flows[[gr]] <- setNames(vapply(seq_along(pathways), function(i) sum(probabilities[, , i], na.rm = TRUE), numeric(1)), pathways)
+
+  rm(cellchat)
+  invisible(gc(verbose = FALSE))}
+
+#Combine all pathways detected in at least one group
+all_pathways <- sort(unique(unlist(lapply(pathway_flows, names))))
+global_pathways <- data.frame(Pathway = all_pathways)
+
+for (gr in diagnoses) {
+  global_pathways[[gr]] <- unname(pathway_flows[[gr]][all_pathways])
+  global_pathways[[paste0("Detected_", gr)]] <- all_pathways %in% names(pathway_flows[[gr]])
+  global_pathways[[gr]][is.na(global_pathways[[gr]])] <- 0}
+
+#Changes relative to controls
+global_pathways$Delta_SCZ <- global_pathways$SCZ - global_pathways$Control
+global_pathways$Delta_BD <- global_pathways$BD - global_pathways$Control
+global_pathways$Max_abs_change <- pmax(abs(global_pathways$Delta_SCZ), abs(global_pathways$Delta_BD))
+
+global_pathways$Detected_in <- apply(global_pathways[paste0("Detected_", diagnoses)], 1, function(x) paste(diagnoses[as.logical(x)], collapse = ", "))
+
+global_pathways <- global_pathways[order(-global_pathways$Max_abs_change),]
+
+rownames(global_pathways) <- NULL
+
+write.csv(global_pathways, file.path(out_dir, "Q4_global_pathway_comparison.csv"), row.names = FALSE)
+
+```
+
+```{r global_pathway_summary}
+#| echo: false
+
+top_pathways_global <- head(global_pathways[ , c("Pathway", "Detected_in", "Delta_SCZ", "Delta_BD")], 10)
+top_pathways_global[, 3:4] <- round(top_pathways_global[, 3:4], 3)
+
+knitr::kable(top_pathways_global, caption = "Top ten signaling pathways with the largest absolute changes in global information flow")
+
+```
+
+::: {.callout-note title="How to read the pathway comparison"}
+The table ranks signaling pathways according to the largest absolute change in total inferred information flow relative to controls.
+
+Positive values represent higher information flow in the disease group, negative values represent lower information flow.
+
+The `Detected_in` column identifies the conditions in which each pathway was inferred. Absence from a condition corresponds to no detected pathway under the CellChat inference criteria, not necessarily biological absence.
+
+These comparisons are descriptive and do not establish statistically significant differences between diagnoses.
+:::
+
+::: {.callout-tip title="Interpretation"}
+
+All ten prioritized signaling pathways are detected across the three diagnostic groups but exhibit reduced global information flow in both SCZ and BD.
+
+The largest reductions involve NRXN (-25.830 in SCZ and -33.221 in BD) and ADGRL (-12.420 and -21.747, respectively), highlighting adhesion-associated signaling among the major contributors to the inferred communication differences.
+
+Additional reductions involve PTPR, NCAM, NRG and pathways associated with extracellular matrix organization and cellular guidance, including LAMININ, UNC5 and EPHA.
+
+The recurrent involvement of NRXN, PTPR and NRG in both the global and targeted neuronal-glial analyses suggests that these signaling mechanisms contribute to communication differences at multiple levels of network organization.
+
+All ten prioritized pathways exhibit larger absolute reductions in BD than in SCZ.
+
+These findings suggest a shared pattern of reduced inferred signaling, with diagnosis dependent differences in magnitude.
+
+Global information flow aggregates communication across cell populations and cannot establish the cellular origin or statistical significance of these differences.
+
+:::
+
+## B6. CellChat conclusion
+
+CellChat reveals preserved cell-subclass-level connectivity alongside a reduced repertoire of inferred ligand-receptor interactions in SCZ and BD.
+
+The largest neuronal-glial communication differences predominantly involve OPCs, with shared reductions in communication involving both excitatory and inhibitory neurons.
+
+At the molecular level, NRXN, PTPR, ADGRL and NRG signaling highlight adhesion-associated and intercellular recognition mechanisms as candidate contributors to these differences.
+
+Individual interactions, including LRFN5-PTPRD, NRXN1-CLSTN2 and NRG1-ERBB4, provide a more detailed molecular characterization of these inferred alterations.
+
+Although the overall pattern is partially convergent across disorders, individual ligand-receptor combinations reveal heterogeneous directions and magnitudes of change.
+
+These results provide exploratory support for H2 and motivate the complementary investigation of neural-specific communication using NeuronChat.
+
+
+
+# PART C - NeuronChat
+
+## C1. Neural-specific communication inference
+
+::: {.callout-note title="Principle"}
+NeuronChat provides a complementary framework for neural-specific signaling.
+
+The same balanced nucleus subsample and retained cell subclasses are used for both approaches to maintain consistency across diagnostic groups.
+
+NeuronChat networks are inferred independently in Control, SCZ and BD using identical method-specific parameters.
+
+Particular attention is given to GABAergic and glutamatergic communication, given their relevance to neuronal signaling in psychiatric disorders.
+:::
+
+
+```{r neuronchat_inference}
+#| output: false
+#| message: true
+#| warning: true
+
+for (gr in group_levels) {
+  output_file <- file.path(out_dir, paste0("NeuronChat_", gr, ".rds"))
+  input <- readRDS(file.path(out_dir, paste0("CellChat_input_", gr, ".rds")))
+
+  stopifnot(identical(colnames(input$expression), rownames(input$metadata)))
+
+  if (params$recompute_neuronchat) {
+    
+    message("Inferring NeuronChat network : ", gr)
+  
+    neuronchat <- NeuronChat::createNeuronChat(input$expression, DB = "human", group.by = as.character(input$metadata$labels))
+    neuronchat <- NeuronChat::run_NeuronChat(neuronchat, M = n_permutations)
+
+    saveRDS(neuronchat, output_file)} else {
+    
+    stopifnot(file.exists(output_file))
+    neuronchat <- readRDS(output_file)
+
+    message("Reading saved NeuronChat network : ", gr)}
+
+  net <- NeuronChat::net_aggregation(neuronchat@net, method = "weight")
+
+  stopifnot(setequal(rownames(net), retained_q4), setequal(colnames(net), retained_q4), all(is.finite(net)), all(net >= 0))
+
+  rm(input, neuronchat, net)
+  invisible(gc(verbose = FALSE))}
+
+```
+
+## C2. Global neural specific communication
+
+Neural specific communication networks were inferred independently for Control, SCZ and BD using the same balanced input data and the human NeuronChat interaction database.
+
+The interaction level networks are aggregated using the `weight` method to obtain a global communication network for each diagnostic group.
+
+```{r q4_neuronchat_summary}
+#| echo: false
+#| message: false
+#| warning: false
+
+neuronchat_summary <- list()
+
+for (gr in group_levels) {
+  neuronchat <- readRDS(file.path(out_dir, paste0("NeuronChat_", gr, ".rds")))
+  
+  net <- net_aggregation(neuronchat@net, method = "weight")
+
+  neuronchat_summary[[gr]] <- data.frame(Diagnosis = gr,
+                                         Subclasses = nrow(net),
+                                         Active_pairs = sum(net > 0),
+                                         Total_weight = sum(net))
+  rm(neuronchat, net)
+  invisible(gc(verbose = FALSE))}
+
+neuronchat_summary <- do.call(rbind, neuronchat_summary)
+rownames(neuronchat_summary) <- NULL
+
+knitr::kable(neuronchat_summary, digits = 3,caption = "Summary of NeuronChat-inferred neural communication networks across diagnostic groups")
+
+```
+::: {.callout-tip title="Interpretation"}
+
+The number of active directed sender receiver pairs remain similar across diagnostic groups, with 220 in controls, 222 in SCZ and 219 in BD.
+
+In contrast, total inferred neural communication weight decreases in both SCZ (-17.0%) and BD (-23.4%) relative to controls.
+
+These results indicate that comparable numbers of active cellular connections can coexist with differences in aggregate communication strength.
+
+This pattern is consistent with the CellChat observations of broadly preserved cell-subclass connectivity alongside alterations in inferred molecular communication.
+
+Neurotransmitter specific analyses are subsequently performed to determine whether these global differences are distributed similarly across GABAergic and glutamatergic signaling.
+
+:::
+
+## C3. GABAergic and glutamatergic networks
+
+::: {.callout-note title="Principle"}
+To complement the CellChat analysis, NeuronChat-inferred communication networks are examined for GABAergic and glutamatergic signaling.
+
+Interaction-specific networks are aggregated using the `net_aggregation()` function and visualized using `netVisual_circle_neuron()`.
+
+The comparison focuses on the distribution and total inferred strength of neural communication across Control, SCZ and BD.
+:::
+
+```{r neuronchat_neurotransmitters}
+#| output: false
+#| message: false
+
+diagnoses <- group_levels
+signals <- c("GABA", "Glutamate")
+
+signal_networks <- list(GABA = list(), Glutamate = list())
+signal_summary <- list()
+
+for (gr in diagnoses) {
+  neuronchat <- readRDS(file.path(out_dir, paste0("NeuronChat_", gr, ".rds")))
+  interaction_names <- names(neuronchat@net)
+  for (sig in signals) {
+    #Select the corresponding neural interactions
+    pattern <- if (sig == "GABA") "^GABA" else "^GLU"
+    selected <- grep(pattern, interaction_names, ignore.case = TRUE)
+
+    if (length(selected) == 0) {stop(paste("No", sig, "interactions found in", gr, "- inspect names(neuronchat@net)"))}
+
+    #NeuronChat network aggregation
+    net <- NeuronChat::net_aggregation(neuronchat@net[selected], method = "weight")
+    neural_order <- order_cell_types(retained_q4)
+    
+    stopifnot(setequal(rownames(net), neural_order), setequal(colnames(net), neural_order))
+    
+    net <- net[neural_order, neural_order, drop = FALSE]
+
+    signal_networks[[sig]][[gr]] <- net
+    signal_summary[[paste(sig, gr)]] <- data.frame(Signal = sig,
+                                                   Diagnosis = gr,
+                                                   Total_weight = sum(net),
+                                                   Active_pairs = sum(net > 0))}
+
+  rm(neuronchat)
+  invisible(gc(verbose = FALSE))}
+
+signal_summary <- do.call(rbind, signal_summary)
+rownames(signal_summary) <- NULL
+
+```
+
+```{r neuronchat_signal_summary}
+#| echo: false
+
+control_weights <- signal_summary[signal_summary$Diagnosis == "Control", c("Signal", "Total_weight")]
+
+signal_summary$Control_weight <- control_weights$Total_weight[match(signal_summary$Signal, control_weights$Signal)]
+signal_summary$Change_pct <- ifelse(signal_summary$Control_weight > 0, 100 * (signal_summary$Total_weight / signal_summary$Control_weight - 1), NA_real_)
+
+knitr::kable(signal_summary[, c("Signal", "Diagnosis", "Total_weight", "Active_pairs", "Change_pct")], digits = 3,
+             col.names = c("Signal", "Diagnosis", "Total weight", "Active pairs", "Change vs Control (%)"),
+             row.names = FALSE, caption = "NeuronChat-inferred neurotransmitter-associated communication")
+
+```
+::: {.callout-tip title="Interpretation"}
+
+Both GABAergic and glutamatergic communication exhibit reduced inferred weights in SCZ and BD relative to controls.
+
+However, the relative reduction is greater for GABAergic communication (-53.6% in SCZ and -74.8% in BD) than for glutamatergic communication (-15.8% and -22.3%, respectively).
+
+This differential pattern suggests that the transcriptomic components supporting GABA-associated communication may be particularly affected in both disorders.
+
+Furthermore, the reduction is more pronounced in BD than in SCZ for both neurotransmitter systems within the selected nucleus subsample.
+
+These observations highlight partially convergent alterations with diagnosis dependent differences in magnitude.
+
+:::
+
+```{r neuronchat_relative_changes}
+#| fig-width: 9
+#| fig-height: 4.5
+
+signal_plot <- subset(signal_summary, Diagnosis != "Control")
+signal_plot$Diagnosis <- factor(signal_plot$Diagnosis, levels = c("SCZ", "BD"))
+
+p_signal <- ggplot(signal_plot, aes(x = Change_pct, y = Signal, fill = Diagnosis)) +
+  geom_col(position = position_dodge(width = 0.75), width = 0.65) +
+  geom_vline(xintercept = 0, colour = "grey40") +
+  scale_fill_manual(values = col_disease[c("SCZ", "BD")]) +
+  scale_x_continuous(labels = function(x) paste0(x, "%")) +
+  labs(title = "Neurotransmitter-associated communication", subtitle = "Relative differences compared with controls",
+       x = "Change in inferred communication weight", y = NULL, fill = NULL ) +
+  theme_project()
+
+print(p_signal)
+
+save_figure(p_signal, "Q4_F04_NeuronChat_relative_changes", fig_dir, width = 9, height = 4.5)
+
+```
+
+
+```{r neuronchat_signal_figures}
+#| echo: false
+#| message: false
+#| warning: false
+
+# Figure generation
+figure_files <- character()
+
+for (sig in signals) {
+  
+  file <- file.path(fig_dir, paste0("Q4_F05_NeuronChat_", sig, "_networks.png"))
+  png(file, width = 21, height = 7, units = "in", res = 200)
+  old_par <- par(mfrow = c(1, 3), mar = c(1, 1, 3, 1))
+  max_weight <- max(vapply(signal_networks[[sig]], max, numeric(1)))
+
+  for (gr in diagnoses) {NeuronChat::netVisual_circle_neuron(signal_networks[[sig]][[gr]],
+                                                             weight.scale = TRUE, edge.weight.max = max_weight, edge.width.max = 5)
+    
+    title(main = gr)}
+  
+  par(old_par)
+  dev.off()
+
+  figure_files <- c(figure_files, file)}
+
+knitr::include_graphics(figure_files)
+
+```
+
+
+::: {.callout-note title="How to read the NeuronChat figures"}
+The circle plots represent inferred GABAergic and glutamatergic communication networks across the retained cell subclasses.
+
+Nodes correspond to cell populations, while directed edges represent predicted communication between sender and receiver populations.
+
+The accompanying table summarizes the total inferred communication weight and the number of active sender–receiver pairs for each neurotransmitter system.
+
+Differences across diagnoses are descriptive and do not represent statistically significant changes in neurotransmitter release or synaptic activity.
+
+Because the analysis relies on nuclear transcriptomic data, these predictions should be interpreted cautiously and cannot establish functional synaptic connectivity.
+:::
+
+
+::: {.callout-tip title="Interpretation"}
+
+GABAergic networks exhibit a progressive reduction in the number of active sender–receiver pairs, from 75 in controls to 45 in SCZ and 30 in BD.
+
+The circular networks illustrate this reduction in detected communication, with fewer connections involving inhibitory neuronal populations and their receiver subclasses.
+
+Together with the reduction in aggregate communication weight, these observations indicate that GABA-associated signaling differences involve both the extent and strength of inferred communication.
+
+In contrast, glutamatergic networks retain 90 active sender-receiver pairs in all three diagnostic groups.
+
+The lower aggregate communication weights observed in SCZ and BD therefore occur without a reduction in the total number of detected glutamatergic connections, although the identity and individual strengths of these connections may differ.
+
+Overall, the results suggest distinct patterns of inferred GABAergic and glutamatergic network alterations, with a particularly pronounced reduction in GABA-associated communication in both disorders.
+
+These network predictions do not establish the loss of anatomical connections or impaired functional synaptic transmission.
+
+:::
+
+
+## C4. NeuronChat conclusion
+
+NeuronChat reveals partially shared and distinct patterns of neural-specific communication in SCZ and BD.
+
+Both disorders exhibit reduced inferred GABAergic communication, whereas glutamatergic communication shows a more pronounced increase in SCZ.
+
+The higher global communication weight observed in SCZ therefore does not reflect a uniform increase across neurotransmitter systems.
+
+These findings provide complementary exploratory support for H2, while remaining limited to transcriptome-derived communication inference.
+
+Integration with CellChat results provides a broader perspective on the molecular and cellular mechanisms potentially involved in psychiatric disorders.
+
+
+# PART D - Conclusion
+
+## D1. Integration of CellChat and NeuronChat foundings
+
+Both approaches show that network connectivity is largely preserved in SCZ and BD, while molecular communication is reduced, according to the findings.
+
+CellChat highlights OPC-associated neuronal–glial communication, particularly via the NRXN, PTPR, ADGRL, and NRG signaling pathways. The contrasting changes observed in LRFN5–PTPRD, NRXN1–CLSTN2, and NRXN3-CLSTN2 suggest selective molecular alterations rather than a uniform suppression of the network.
+
+NeuronChat complements these findings by identifying a relatively greater decrease in GABAergic communication compared to glutamatergic communication in both disorders.
+
+Taken together, these results underscore that adhesion-associated and neurotransmitter-related mechanisms represent complementary dimensions of the presumed communication alterations.
+
+
+## D2. Biological Relevance and Comparison with Previous Studies
+
+The involvement of EN_L2_3_IT neurons, OPCs, and astrocytes complements the cell-type-specific transcriptional changes examined in Q2 and Q3.
+
+The inferred reduction in GABAergic communication is consistent with previously reported transcriptional changes associated with inhibitory neurons in psychiatric disorders [5]. Recent findings also highlight age-dependent GABAergic dysregulation in schizophrenia (SCZ) [6] and underscore the potential influence of donor characteristics on the derivation of communication patterns.
+
+At the molecular level, the repeated involvement of NRXN signaling as well as LRFN5-PTPRD is particularly relevant given their roles in synaptic organization, cellular recognition, and adhesion [7,8].
+
+Therefore, tese findings point to biologically relevant potential mechanisms.
+
+## D3. Limitations
+
+::: {.callout-warning title="Limitations"}
+
+- Indirect inference : RNA expression in the cell nucleus does not directly reflect protein concentration, neurotransmitter release, or functional synaptic activity.
+
+- Statistical Limitations : The networks are derived from pooled cell nuclei rather than from independent donors. Comparisons between different diagnoses therefore remain descriptive in nature and do not explicitly account for potential confounding factors.
+
+- Sample sensitivity : The selection of the population, the subsampling of cell nuclei, and the inference parameters can influence the prioritized interactions.
+
+- Model dependency : Both methods rely on curated interaction databases and the same transcriptomic dataset and provide complementary predictions rather than independent biological validation.
+
+:::
+
+## D4. Conclusion
+
+These results provide evidence supporting H2 and illustrate that SCZ and BD share some common changes in neuronal glial and neurotransmitter associated communication, alongside differences in the molecular composition of these changes.
+
+OPC associated signaling pathways, adhesion related molecular interactions, and GABAergic communication emerge as potential mechanisms that require further investigation.
+
+Statistical analyses at the donor level as well as experimental validations are necessary to demonstrate their robustness and functional relevance.
+
+
+# References
+
+[1] Fullard, J. F., et al. (2025). Population-scale cross-disorder atlas of the human prefrontal cortex at single-cell resolution. Scientific Data, 12(1), 954. https://doi.org/10.1038/s41597-025-04687-5
+
+[2] Jin, S., et al. (2021). Inference and analysis of cell-cell communication using CellChat. Nature Communications, 12(1), 1088. https://doi.org/10.1038/s41467-021-21246-9
+
+[3] Jin, S., Plikus, M. V., & Nie, Q. (2025). CellChat for systematic analysis of cell–cell communication from single-cell transcriptomics. Nature Protocols, 20(1), 180‑219. https://doi.org/10.1038/s41596-024-01045-4
+
+[4] Zhao, W., Johnston, K. G., Ren, H., Xu, X., & Nie, Q. (2023). Inferring neuron-neuron communications from single-cell transcriptomics through NeuronChat. Nature Communications, 14(1), 1128. https://doi.org/10.1038/s41467-023-36800-w
+
+[5] Okuda, T., et al. (2024). Alterations in inhibitory neuron subtype-selective transcripts in the prefrontal cortex : Comparisons across schizophrenia and mood disorders. Psychological Medicine, 54(14), 3896‑3905. https://doi.org/10.1017/S0033291724002344
+
+[6] Kiss, Daniel, et al. « Cortical GABAergic Neuron Dysregulation in Schizophrenia Is Age Dependent ». Biological Psychiatry Global Open Science, vol. 6, no 1, janvier 2026, p. 100606. PubMed, https://doi.org/10.1016/j.bpsgos.2025.100606.
+
+[7] Chofflet, Nicolas, et al. « Alpha-neurexins in health and disease ». Frontiers in Molecular Neuroscience, vol. 18, novembre 2025, p. 1716782. DOI.org (Crossref), https://doi.org/10.3389/fnmol.2025.1716782.
+
+[8] Kim, Seoyeong, et al. « Synaptic and Non‐Synaptic Functions of PTPRD : A Receptor Tyrosine Phosphatase at the Crossroads of Neural Circuitry and Metabolism ». Journal of Neurochemistry, vol. 169, no 11, novembre 2025, p. e70292. DOI.org (Crossref), https://doi.org/10.1111/jnc.70292.
+
+# Session info
+
+```{r reproducibility}
+
+sessionInfo()
+
+```
+
