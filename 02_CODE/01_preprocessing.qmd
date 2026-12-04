@@ -74,9 +74,12 @@ donors (data processing).
 | | 4 | Sensitivity analyses: group sizes when one criterion changes | table |
 | | 5 | Cell types per donor (input of Q1) | E7 table |
 | B – Data processing | 6 | Reading the data, one donor at a time | Seurat object |
-| | 7 | Quality control | PP-F03 |
-| | 8 | Normalisation, our own clustering and annotation, comparison with the annotation of the authors (PCA, UMAP, marker genes) | PP-F04 to PP-F09 |
-| | 9 | Pseudobulk (input of Q2 and Q5) | pseudobulk matrix |
+| | 7 | Quality control (check of the filtering of the authors) | PP-F03 |
+| | 8 | Normalisation and variable genes | - |
+| | 9 | Dimension reduction with PCA (scaling, PCA, number of components) | PP-F04 to PP-F06 |
+| | 10 | UMAP, our own clustering and annotation with marker genes from the literature | cluster DotPlot |
+| | 11 | Annotation of the authors, checked with the same markers, and comparison with ours | PP-F07 to PP-F12 |
+| | 12 | Pseudobulk (input of Q2 and Q5) | pseudobulk matrix |
 
 # Setup
 
@@ -115,7 +118,7 @@ All our choices are gathered in one place. They were **fixed before looking at a
 | `nuclei_min` | 20 nuclei | minimum number of nuclei of a cell type in a donor for a usable pseudobulk sample (criterion E7) |
 | covariates | age, sex, genetic ancestry | ancestry is strongly unbalanced between groups (Step 3); no post-mortem interval in the file |
 | `max_nuclei_per_donor` | 200 | random subsample used only for the Seurat object, so that every donor weighs the same |
-| `cluster_resolutions` | 0.2, 0.5, 1 | resolutions of the clustering tried, as in the practical (TP2); the one giving a number of clusters closest to the 27 expected cell types is kept |
+| `cluster_resolutions` | 0.2, 0.5, 1 | resolutions of the clustering tried; the one giving a number of clusters closest to the 27 expected cell types is kept |
 
 ```{r parameters}
 # Data: PsychAD atlas on CELLxGENE, HBCC cohort (one brain bank, 300 donors, dorsolateral prefrontal cortex)
@@ -439,6 +442,25 @@ Now that the donors are chosen, we read their gene expression, check its quality
 the next questions: a Seurat object (one column per nucleus) and a pseudobulk matrix (one column per donor and cell
 type).
 
+For the Seurat object, we follow the standard steps of a single-cell analysis on the subsample. The upstream steps
+(alignment, filtering, annotation) were done by the authors on the whole atlas [1]: we checked them rather than redoing
+them.
+
+| Step of a single-cell analysis | What it is for | What we did |
+|--------------------------------|----------------|------------|
+| Experimental design | decide who is compared with whom | 224 donors, one bank, criteria fixed in advance |
+| Count table | count the RNA molecules of each gene in each nucleus | done by the authors; raw integer counts checked |
+| Quality control | remove damaged, empty or double nuclei | done by the authors; distributions checked (Step 7, PP-F03) |
+| Normalisation | make nuclei comparable despite different amounts of captured RNA | `NormalizeData()`, LogNormalize, scale factor 10,000 (Step 8) |
+| Highly variable genes | keep the genes that separate cell types | `FindVariableFeatures(nfeatures = 2000)`, vst method (Step 8) |
+| Scaling | give every gene the same weight in the PCA | `ScaleData()` on the 2,000 variable genes (Step 9) |
+| PCA | summarise 2,000 genes in a few axes | `RunPCA(npcs = 30)`; 30 components kept (Step 9, PP-F06) |
+| Clustering | group similar cells | `FindNeighbors()` + `FindClusters()` (Louvain), several resolutions (Step 10) |
+| UMAP | draw a 2D map where similar cells are close | `RunUMAP(dims = 1:30)` (Step 10) |
+| Annotation | name the cell groups | our clusters named with marker genes from the literature (Step 10), then compared with the annotation of the authors (Step 11) |
+| Differential expression | genes changing between conditions | prepared at the donor level (pseudobulk, Step 12) |
+| Integration | correct batch effects | not done: one bank, donors mixed on the UMAP |
+
 ## Step 6 – Reading the data
 
 **What we do and why.** The data set is too large to be loaded at once in the memory of a computer (1.5 million
@@ -458,7 +480,7 @@ summary(test_values)
 
 **The subsample for the Seurat object.** For the standard single-cell pipeline (visualisation, annotation check,
 CellChat in Q4), we randomly draw at most `r max_nuclei_per_donor` nuclei per selected donor, so that every donor
-weighs the same. The pseudobulk matrix (Step 9) uses **all** the nuclei.
+weighs the same. The pseudobulk matrix (Step 12) uses **all** the nuclei.
 
 ```{r seurat-object}
 gene_table <- read_gene_names(h5ad_file)
@@ -493,7 +515,7 @@ if (!file.exists(seurat_file)) {
   colnames(umap_authors) <- c("umapAuthors_1", "umapAuthors_2")
   obj[["umap_authors"]] <- CreateDimReducObject(embeddings = umap_authors, key = "umapAuthors_", assay = "RNA")
 
-  saveRDS(obj, seurat_file)        # saved now, and again after the pipeline of Step 8
+  saveRDS(obj, seurat_file)        # saved now, and again after the UMAP (Step 10)
 }
 obj <- readRDS(seurat_file)
 obj
@@ -515,7 +537,7 @@ would give random differences and a low correlation: the reading is correct. The
 gene list used by the authors to compute their totals (not tested).
 :::
 
-## Step 7 – Quality control
+## Step 7 – Quality control: check of the filtering of the authors
 
 **What we do and why.** The authors had already filtered the nuclei [1]. We did not filter again, to stay comparable
 with the atlas; we checked the distributions on the subsample.
@@ -554,81 +576,143 @@ between controls and patients.
 - No knee plot can be drawn: the file contains only the nuclei retained by the authors, not all the droplets.
 :::
 
-## Step 8 – Normalisation and visual check of the cell types (PCA, UMAP)
+## Step 8 – Normalisation and variable genes
 
-**What we do and why.** We follow the steps of the course on the subsample. The upstream steps (alignment, filtering,
-annotation) were done by the authors on the whole atlas [1]: we checked them rather than redoing them.
+**What we do and why.** We first make the nuclei comparable: a nucleus that captured twice as much RNA shows twice as
+many molecules of every gene without being biologically different, so `NormalizeData()` (LogNormalize) divides each
+count by the total of the nucleus, multiplies it by 10,000 and takes log(1 + x). We then keep the 2,000 most variable
+genes (`FindVariableFeatures()`, vst method): the next steps are run on these genes only, which removes genes of little
+biological relevance and reduces the computation.
 
-| Step of the pipeline (course video) | What it is for | What we did |
-|-------------------------------------|----------------|------------|
-| Experimental design (01) | decide who is compared with whom | 224 donors, one bank, criteria fixed in advance |
-| Count table (02) | count the RNA molecules of each gene in each nucleus | done by the authors; raw integer counts checked |
-| Quality control (03-04) | remove damaged, empty or double nuclei | done by the authors; distributions checked (PP-F03) |
-| Normalisation (05) | make nuclei comparable despite different amounts of captured RNA | `NormalizeData()`, LogNormalize, scale factor 10,000 |
-| Highly variable genes (06) | keep the genes that separate cell types | `FindVariableFeatures(nfeatures = 2000)`, vst method |
-| Scaling (06) | give every gene the same weight in the PCA | `ScaleData()` on the 2,000 variable genes |
-| PCA (08-09) | summarise 2,000 genes in a few axes | `RunPCA(npcs = 30)`; elbow around 10-15, 30 kept |
-| Clustering (10) | group similar cells | `FindNeighbors()` + `FindClusters()` (Louvain), several resolutions, as in TP2 (end of Step 8) |
-| UMAP (07, 10) | draw a 2D map where similar cells are close | `RunUMAP(dims = 1:30)` |
-| Annotation (11-12) | name the cell groups | our clusters named with marker genes, then compared with the annotation of the authors (end of Step 8) |
-| Differential expression (13) | genes changing between conditions | prepared at the donor level (pseudobulk, Step 9) |
-| Integration (bonus) | correct batch effects | not done: one bank, donors mixed on the UMAP |
-
-**Why normalise.** A nucleus that captured twice as much RNA shows twice as many molecules of every gene without being
-biologically different. LogNormalize divides each count by the total of the nucleus, multiplies by 10,000 and takes
-log(1 + x).
-
-```{r pipeline}
-# The pipeline is computed once, then saved with the object
-if (!"umap" %in% Reductions(obj)) {
+```{r normalisation}
+# Steps 8 to 10 are computed only at the first render; the object is then saved with them (Step 10)
+processed <- "umap" %in% Reductions(obj)
+if (!processed) {
   obj <- NormalizeData(obj)                             # LogNormalize, scale factor 10,000
   obj <- FindVariableFeatures(obj, nfeatures = 2000)    # 2,000 most variable genes (vst)
+}
+```
+
+## Step 9 – Dimension reduction with PCA
+
+Before the PCA, we scale the data.
+
+**Scaling.** Each variable gene is centred on its mean and scaled to a standard deviation of 1 (`ScaleData()`, on the
+2,000 variable genes by default). All genes then have the same weight in the PCA, and the most expressed genes do not
+dominate it.
+
+**PCA.** Even after the selection of variable genes, each nucleus is still described by 2,000 values. The PCA reduces
+them to a few axes (principal components) that keep the most important variability between nuclei; these components
+are the input of the UMAP and of our clustering (Step 10). We look at the genes behind the first components (PP-F04),
+check that these components already separate the cell types (PP-F05) and choose how many to keep with the elbow plot
+(PP-F06).
+
+```{r pca}
+if (!processed) {
   obj <- ScaleData(obj)                                 # each variable gene centred and scaled
   obj <- RunPCA(obj, npcs = 30)                         # principal component analysis
+}
+```
+
+### Explore the PCA results
+
+We look at the genes that contribute the most to each principal component, at the positive and negative ends of each
+axis. Genes at the same end increase or decrease together, which shows which biological differences each component
+captures.
+
+```{r fig-PP-F04, fig.width=10, fig.height=7}
+# balanced = TRUE: the same number of genes at the positive and at the negative end of each component
+p_PP_F04 <- VizDimLoadings(obj, dims = 1:2, reduction = "pca", nfeatures = 30, balanced = TRUE) +
+  plot_annotation(tag_levels = "A", theme = theme_project(),
+                  title = "Genes contributing the most to PC1 and PC2")
+p_PP_F04
+save_figure(p_PP_F04, "PP_F04_pca_loadings", fig_dir, width = 10, height = 7)
+```
+
+**Figure PP-F04 – Genes contributing the most to the first two principal components.** Loadings (weights) of the 30
+genes with the largest positive or negative contribution to PC1 (A) and PC2 (B).
+
+::: {.callout-tip title="How to read"}
+Each dot is a gene; its position on the x-axis is its weight in the component. Genes with a large positive weight are
+high in the nuclei with a high score on this component, genes with a large negative weight are high in the nuclei with
+a low score.
+:::
+
+::: {.callout-important title="Interpretation"}
+- **PC1 opposes neurons to glial cells**: its positive end gathers neuronal genes (*RALYL*, *LDB2*, *CABP1*, *CDH18*,
+  *FRMPD4*, *NELL2*), its negative end astrocyte genes (*SLC1A3*, *GLUL*, *ATP1A2*) and oligodendrocyte genes (*MOBP*,
+  *ST18*).
+- **PC2 opposes astrocytes to oligodendrocytes**: its negative end gathers astrocyte genes (*SLC1A2*, *SLC4A4*, *GPC5*,
+  *ADGRV1*, *GLI3*), its positive end oligodendrocyte genes (*MOBP*, *ST18*, *SPP1*, *CNDP1*).
+:::
+
+### Choose the number of components
+
+The components kept are used for the UMAP and the clustering: too few components
+can merge distinct populations, too many add noise and spurious clusters (in practice, 10 to 50 are kept). The elbow
+plot shows how much of the variation each component captures; the components before the point where the curve levels
+off carry the main differences between nuclei.
+
+```{r fig-PP-F05, fig.width=8, fig.height=7}
+p_PP_F05 <- DimPlot(obj, reduction = "pca", group.by = "subclass", label = TRUE, repel = TRUE) + NoLegend() +
+  labs(title = "First two principal components, coloured by subclass of the authors")
+p_PP_F05
+save_figure(p_PP_F05, "PP_F05_pca_subclass", fig_dir, width = 8, height = 7)
+```
+
+**Figure PP-F05 – First two principal components of `r format(ncol(obj), big.mark = ",")` nuclei.** PCA on the 2,000
+most variable genes (scaled); each nucleus is coloured by its subclass as annotated by the authors [1].
+
+::: {.callout-tip title="How to read"}
+Each dot is a nucleus placed by its scores on PC1 and PC2. Subclasses that are far apart on these two axes have very
+different expression profiles; subclasses that overlap are only separated by the next components.
+:::
+
+::: {.callout-important title="Interpretation"}
+- **PC1 separates neurons from non-neuronal cells**: excitatory neurons (EN) have the highest PC1 scores, inhibitory
+  neurons (IN) intermediate scores, and glial and vascular cells negative scores. **PC2 isolates astrocytes** (strongly
+  negative) from the other glial and vascular cells, with oligodendrocytes and microglia at the top. This matches the
+  genes of Figure PP-F04.
+- Two components cannot separate 27 subclasses: more components are needed, which is the role of the elbow plot
+  (PP-F06).
+:::
+
+```{r fig-PP-F06, fig.width=6, fig.height=4}
+p_PP_F06 <- ElbowPlot(obj, ndims = 30) + theme_project() +
+  labs(title = "Variance explained by the principal components")
+p_PP_F06
+save_figure(p_PP_F06, "PP_F06_elbow", fig_dir, width = 6, height = 4)
+```
+
+**Figure PP-F06 – Elbow plot.** Standard deviation explained by each of the first 30 principal components.
+
+::: {.callout-tip title="How to read"}
+Each point is a principal component, in decreasing order of importance. The "elbow" is where the curve flattens: the
+components after it add little information.
+:::
+
+::: {.callout-important title="Interpretation"}
+- The curve bends around 10 to 15 components and levels off around 30. We kept 30 components, where the variance
+  stabilises, so as not to lose rare populations (microglia, vascular cells).
+:::
+
+## Step 10 – UMAP, our own clustering and annotation
+
+**What we do and why.** The UMAP draws the nuclei on a 2D map built from the 30 principal components, so that nuclei
+with similar expression are close. We then cluster the nuclei ourselves and name the clusters with marker genes taken
+from the literature, without using the labels of the authors. The annotation of the authors is only used afterwards,
+to compare it with ours (Step 11).
+
+```{r umap}
+if (!processed) {
   obj <- RunUMAP(obj, dims = 1:30)                      # 2D map from the first 30 components
-  saveRDS(obj, seurat_file)
+  saveRDS(obj, seurat_file)                             # object saved with normalisation, PCA and UMAP
 }
 obj
 ```
 
-```{r elbow, fig.width=6, fig.height=4}
-ElbowPlot(obj, ndims = 30) + theme_project() +
-  labs(title = "Variance explained by the principal components")
-```
-
-**Why 30 principal components.** The elbow of the variance plot is around 10 to 15 components. We kept 30 because too few
-components can erase rare populations (microglia, vascular cells), whereas a few extra components mainly add noise to a
-map used only for visualisation.
-
-**Two annotations.** We first look at the 27 subclasses of the authors on our UMAP (PP-F04) and check them with known
-marker genes (PP-F05, PP-F06). We then make **our own clustering** and name our clusters with the same marker genes,
-without using the labels of the authors, and compare the two annotations (PP-F07, PP-F08).
-
-```{r fig-PP-F04, fig.width=8, fig.height=7}
-p_PP_F04 <- DimPlot(obj, reduction = "umap", group.by = "subclass", label = TRUE, repel = TRUE) + NoLegend() +
-  labs(title = "Cell subclasses of the authors on our UMAP")
-p_PP_F04
-save_figure(p_PP_F04, "PP_F04_umap_subclass", fig_dir, width = 8, height = 7)
-```
-
-**Figure PP-F04 – UMAP of `r format(ncol(obj), big.mark = ",")` nuclei coloured by cell subclass.** UMAP computed on the
-first 30 principal components of the 2,000 most variable genes; subclasses as annotated by the authors [1].
-
-::: {.callout-tip title="How to read"}
-Each dot is a nucleus; nuclei with similar gene expression are close. Distances between islands are not meaningful,
-only which nuclei group together.
-:::
-
-::: {.callout-important title="Interpretation"}
-- The 27 subclasses form separate islands, as in the authors' UMAP: our pipeline recovers their annotation, which
-  validates the reading of the data.
-- Excitatory neurons (EN), inhibitory neurons (IN), oligodendrocytes, astrocytes, OPC, microglia and vascular cells each
-  form their own islands.
-:::
-
-**Do the cell types express their known marker genes?** The UMAP shows that the 27 subclasses form separate islands. We
-also check that each subclass expresses its marker genes, as in the annotation step of a single-cell analysis. We use
-two sources linked to our data set:
+**Marker genes from the literature.** We build a list of known marker genes for each cell type, from two sources
+linked to our data set:
 
 - the marker genes chosen by the authors of the atlas [1]: Figure 2d of [1] for the neuronal subclasses (two per
   subclass), and, for the other cell types, the subclass-level markers of the gene panel that the authors designed for
@@ -636,7 +720,8 @@ two sources linked to our data set:
   it keeps one to three of the most specific genes per subclass);
 - the marker genes of the cell taxonomy that the authors used to name the cell types, Ma et al. 2022 [5].
 
-No marker gene is given for adaptive immune cells in these sources: they are not shown.
+No marker gene is given for adaptive immune cells in these sources: no cluster can be named after them, and they
+are not shown in the marker figures.
 
 ```{r markers}
 # Neuronal subclasses (1): markers of Figure 2d of Lee et al. [1], two per subclass
@@ -699,46 +784,135 @@ rownames(marker_table) <- NULL
 table(marker_table$source)
 ```
 
-```{r fig-PP-F05, fig.width=10, fig.height=11}
+**Our clustering.** We cluster the nuclei with the standard Seurat steps: a graph of the
+nearest neighbours of each nucleus, built on the 30 principal components (`FindNeighbors()`, 20 neighbours by default),
+then groups of nuclei that are more connected with each other than with the rest of the graph (`FindClusters()`, Louvain
+algorithm [6]). The **resolution** sets the number of clusters: the higher it is, the more clusters. We try
+several resolutions (`r paste(cluster_resolutions, collapse = ", ")`) and keep the one whose number of clusters is
+closest to the 27 cell types expected.
+
+```{r clustering}
+obj <- FindNeighbors(obj, dims = 1:30)
+obj <- FindClusters(obj, resolution = cluster_resolutions, random.seed = the.seed)
+
+# number of clusters at each resolution
+n_clusters <- c(nlevels(obj$RNA_snn_res.0.2), nlevels(obj$RNA_snn_res.0.5), nlevels(obj$RNA_snn_res.1))
+data.frame(resolution = cluster_resolutions, n_clusters)
+
+# we keep the resolution closest to the 27 subclasses of the authors
+chosen_resolution <- cluster_resolutions[which.min(abs(n_clusters - 27))]
+obj$our_cluster <- obj[[paste0("RNA_snn_res.", chosen_resolution)]][, 1]
+Idents(obj) <- "our_cluster"
+table(Idents(obj))                                   # number of nuclei per cluster
+```
+
+**How we name our clusters.** We use `AddModuleScore()`: for each cell type, one score per nucleus
+combines its marker genes (the lists above). Each cluster receives the name of the cell
+type with the highest mean score, and the clusters are renamed with `RenameIdents()`. The labels of the authors are
+**not** used here: they are only compared afterwards. Several clusters can receive the same name.
+
+```{r our-annotation}
+marker_sets <- split(marker_table$gene, marker_table$expected)        # one list of marker genes per cell type
+marker_sets <- lapply(marker_sets, unique)
+obj <- AddModuleScore(obj, features = marker_sets, name = "marker_score_", seed = the.seed)
+score_columns <- paste0("marker_score_", seq_along(marker_sets))
+
+# mean score of each cell type in each cluster, then the best one
+cluster_scores <- aggregate(obj@meta.data[, score_columns], by = list(cluster = obj$our_cluster), FUN = mean)
+our_names <- names(marker_sets)[apply(cluster_scores[, score_columns], 1, which.max)]
+names(our_names) <- cluster_scores$cluster
+our_names
+
+obj <- RenameIdents(obj, our_names)
+obj$our_annotation <- as.character(Idents(obj))
+write.csv(data.frame(cluster = names(our_names), our_annotation = our_names),
+          file.path(pre_dir, "our_cluster_annotation.csv"), row.names = FALSE)
+```
+
+```{r cluster-dotplot, fig.width=14, fig.height=9}
+# a gene can mark several cell types (e.g. RORB): each gene is shown once, in the order of the cell types
+DotPlot(obj, features = unique(unlist(marker_sets)), group.by = "our_cluster") +
+  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1, size = 7))
+```
+
+::: {.callout-tip title="How to read"}
+The first table gives the number of clusters at each resolution, the second the number of nuclei per cluster, and
+`our_names` the name given to each cluster. The DotPlot shows the marker genes (in the order of the cell types)
+in each of our clusters: the size of a dot is the percentage of nuclei of the cluster that express the gene, its colour
+the mean scaled expression. A cluster is well named when the dots of its cell type are large and dark.
+:::
+
+## Step 11 – Annotation of the authors and comparison with ours
+
+**What we do and why.** We now look at the 27 subclasses of the authors on the same UMAP (PP-F07), check that they
+express the same marker genes (PP-F08, PP-F09), and compare their annotation with ours (PP-F10, PP-F11).
+
+```{r fig-PP-F07, fig.width=8, fig.height=7}
+p_PP_F07 <- DimPlot(obj, reduction = "umap", group.by = "subclass", label = TRUE, repel = TRUE) + NoLegend() +
+  labs(title = "Cell subclasses of the authors on our UMAP")
+p_PP_F07
+save_figure(p_PP_F07, "PP_F07_umap_subclass", fig_dir, width = 8, height = 7)
+```
+
+**Figure PP-F07 – UMAP of `r format(ncol(obj), big.mark = ",")` nuclei coloured by cell subclass.** UMAP computed on the
+first 30 principal components of the 2,000 most variable genes; subclasses as annotated by the authors [1].
+
+::: {.callout-tip title="How to read"}
+Each dot is a nucleus; nuclei with similar gene expression are close. Distances between islands are not meaningful,
+only which nuclei group together.
+:::
+
+::: {.callout-important title="Interpretation"}
+- The 27 subclasses form separate islands, as in the authors' UMAP: our pipeline recovers their annotation, which
+  validates the reading of the data.
+- Excitatory neurons (EN), inhibitory neurons (IN), oligodendrocytes, astrocytes, OPC, microglia and vascular cells each
+  form their own islands.
+:::
+
+**Do the subclasses of the authors express the same marker genes?** The UMAP shows that the 27 subclasses form
+separate islands. We also check that each subclass expresses its marker genes from the literature (same lists as in
+Step 10).
+
+```{r fig-PP-F08, fig.width=10, fig.height=11}
 neuron_subclasses <- names(markers_psychad_neurons)
 neuron_genes <- unique(marker_table$gene[marker_table$expected %in% neuron_subclasses])
 
 obj_neurons <- subset(obj, subset = subclass %in% neuron_subclasses)
 obj_neurons$subclass <- factor(obj_neurons$subclass, levels = neuron_subclasses)
 
-p_PP_F05 <- DotPlot(obj_neurons, features = rev(neuron_genes), group.by = "subclass") + coord_flip() +
+p_PP_F08 <- DotPlot(obj_neurons, features = rev(neuron_genes), group.by = "subclass") + coord_flip() +
   labs(x = NULL, y = NULL, title = "Marker genes of the neuronal subclasses",
        subtitle = "Markers of Lee et al. (Fig. 2d) and Ma et al. 2022; one column per subclass") +
   theme_project() +
   theme(axis.text.x = element_text(angle = 45, hjust = 1), axis.text.y = element_text(face = "italic"))
-p_PP_F05
-save_figure(p_PP_F05, "PP_F05_markers_neurons", fig_dir, width = 10, height = 11)
+p_PP_F08
+save_figure(p_PP_F08, "PP_F08_markers_neurons", fig_dir, width = 10, height = 11)
 ```
 
-**Figure PP-F05 – Expression of marker genes in the 17 neuronal subclasses.** Markers of Figure 2d of [1] and of the
+**Figure PP-F08 – Expression of marker genes in the 17 neuronal subclasses.** Markers of Figure 2d of [1] and of the
 taxonomy used to name the cell types [5], on the `r format(ncol(obj_neurons), big.mark = ",")` neuronal nuclei of the
 subsample. Dot size: percentage of nuclei of the subclass that express the gene; colour: mean expression, scaled across
 subclasses.
 
-```{r fig-PP-F06, fig.width=8, fig.height=6}
+```{r fig-PP-F09, fig.width=8, fig.height=6}
 other_subclasses <- c("Astro", "Oligo", "OPC", "Micro", "PVM", "Endo", "PC", "SMC", "VLMC")
 other_genes <- unique(marker_table$gene[marker_table$expected %in% other_subclasses])
 
 obj_other <- subset(obj, subset = subclass %in% other_subclasses)
 obj_other$subclass <- factor(obj_other$subclass, levels = other_subclasses)
 
-p_PP_F06 <- DotPlot(obj_other, features = rev(other_genes), group.by = "subclass") + coord_flip() +
+p_PP_F09 <- DotPlot(obj_other, features = rev(other_genes), group.by = "subclass") + coord_flip() +
   labs(x = NULL, y = NULL, title = "Marker genes of the non-neuronal subclasses",
        subtitle = "Markers of Lee et al. (Suppl. Table 10) and Ma et al. 2022; one column per subclass") +
   theme_project() +
   theme(axis.text.x = element_text(angle = 45, hjust = 1), axis.text.y = element_text(face = "italic"))
-p_PP_F06
-save_figure(p_PP_F06, "PP_F06_markers_non_neuronal", fig_dir, width = 8, height = 6)
+p_PP_F09
+save_figure(p_PP_F09, "PP_F09_markers_non_neuronal", fig_dir, width = 8, height = 6)
 ```
 
-**Figure PP-F06 – Expression of marker genes in the 9 non-neuronal subclasses.** Subclass-level markers of
+**Figure PP-F09 – Expression of marker genes in the 9 non-neuronal subclasses.** Subclass-level markers of
 Supplementary Table 10 of [1] and markers of [5], on the `r format(ncol(obj_other), big.mark = ",")` non-neuronal nuclei
-of the subsample. Same reading as Figure PP-F05.
+of the subsample. Same reading as Figure PP-F08.
 
 ::: {.callout-tip title="How to read"}
 Each row is a gene, each column a subclass. The size of a dot is the percentage of nuclei of the subclass that express
@@ -778,73 +952,12 @@ exceptions.
   diagonal of Figure 2d of [1], which confirms both our reading of the file and the annotation of the authors.
 - The three exceptions from Figure 2d are near misses. *THEMIS* is highest in EN_L6_IT_2 rather than EN_L6_IT_1, but it
   marks both L6 IT subclasses, as in Figure 2d. *TRPC3* and *MAFB* are highest in a non-neuronal subclass (pericytes,
-  perivascular macrophages), but among neurons they mark their own subclass (Figure PP-F05).
+  perivascular macrophages), but among neurons they mark their own subclass (Figure PP-F08).
 - The markers of the primate taxonomy [5] agree less well (18 of 25), mostly because some of them mark broader groups
   than our subclasses: *LHX6* marks all the interneurons of one developmental origin (SST, PVALB, LAMP5_LHX6), *ADARB2*
   and *RELN* those of the other origin (VIP, ADARB2, LAMP5_RELN), and *FEZF2* all deep-layer neurons. *SYT6* and *CCN2*
   are highest in a non-neuronal subclass (microglia, VLMC), but among neurons they mark EN_L6_CT and EN_L6B
-  (Figure PP-F05). *PCDH8* does not mark EN_L2_3_IT in our data.
-:::
-
-### Our own clustering and annotation
-
-**What we do and why.** So far we used the annotation of the authors. To check it independently, we now cluster the
-nuclei ourselves and name the clusters with marker genes, with the steps of the practical (TP2): a graph of the
-nearest neighbours of each nucleus, built on the 30 principal components (`FindNeighbors()`, 20 neighbours by default),
-then groups of nuclei that are more connected with each other than with the rest of the graph (`FindClusters()`, Louvain
-algorithm [6]). The **resolution** sets the number of clusters: the higher it is, the more clusters. As in the TP, we try
-several resolutions (`r paste(cluster_resolutions, collapse = ", ")`) and keep the one whose number of clusters is
-closest to the 27 cell types expected.
-
-```{r clustering}
-obj <- FindNeighbors(obj, dims = 1:30)
-obj <- FindClusters(obj, resolution = cluster_resolutions, random.seed = the.seed)
-
-# number of clusters at each resolution
-n_clusters <- c(nlevels(obj$RNA_snn_res.0.2), nlevels(obj$RNA_snn_res.0.5), nlevels(obj$RNA_snn_res.1))
-data.frame(resolution = cluster_resolutions, n_clusters)
-
-# we keep the resolution closest to the 27 subclasses of the authors
-chosen_resolution <- cluster_resolutions[which.min(abs(n_clusters - 27))]
-obj$our_cluster <- obj[[paste0("RNA_snn_res.", chosen_resolution)]][, 1]
-Idents(obj) <- "our_cluster"
-table(Idents(obj))                                   # number of nuclei per cluster
-```
-
-**How we name our clusters.** As in the TP, we use `AddModuleScore()`: for each cell type, one score per nucleus
-combines its marker genes (the same lists as Figures PP-F05 and PP-F06). Each cluster receives the name of the cell
-type with the highest mean score, and the clusters are renamed with `RenameIdents()`. The labels of the authors are
-**not** used here: they are only compared afterwards. Several clusters can receive the same name.
-
-```{r our-annotation}
-marker_sets <- split(marker_table$gene, marker_table$expected)        # one list of marker genes per cell type
-marker_sets <- lapply(marker_sets, unique)
-obj <- AddModuleScore(obj, features = marker_sets, name = "marker_score_", seed = the.seed)
-score_columns <- paste0("marker_score_", seq_along(marker_sets))
-
-# mean score of each cell type in each cluster, then the best one
-cluster_scores <- aggregate(obj@meta.data[, score_columns], by = list(cluster = obj$our_cluster), FUN = mean)
-our_names <- names(marker_sets)[apply(cluster_scores[, score_columns], 1, which.max)]
-names(our_names) <- cluster_scores$cluster
-our_names
-
-obj <- RenameIdents(obj, our_names)
-obj$our_annotation <- as.character(Idents(obj))
-write.csv(data.frame(cluster = names(our_names), our_annotation = our_names),
-          file.path(pre_dir, "our_cluster_annotation.csv"), row.names = FALSE)
-```
-
-```{r cluster-dotplot, fig.width=14, fig.height=9}
-# a gene can mark several cell types (e.g. RORB): each gene is shown once, in the order of the cell types
-DotPlot(obj, features = unique(unlist(marker_sets)), group.by = "our_cluster") +
-  theme(axis.text.x = element_text(angle = 90, vjust = 0.5, hjust = 1, size = 7))
-```
-
-::: {.callout-tip title="How to read"}
-The first table gives the number of clusters at each resolution, the second the number of nuclei per cluster, and
-`our_names` the name given to each cluster. The DotPlot shows, as in the TP, the marker genes (in the order of the cell types)
-in each of our clusters: the size of a dot is the percentage of nuclei of the cluster that express the gene, its colour
-the mean scaled expression. A cluster is well named when the dots of its cell type are large and dark.
+  (Figure PP-F08). *PCDH8* does not mark EN_L2_3_IT in our data.
 :::
 
 **Agreement with the authors.** We measure it in two ways: the share of nuclei that receive the same name in both
@@ -863,19 +976,19 @@ agreement
 write.csv(agreement, file.path(pre_dir, "annotation_agreement.csv"), row.names = FALSE)
 ```
 
-```{r fig-PP-F07, fig.width=16, fig.height=7.5}
+```{r fig-PP-F10, fig.width=16, fig.height=7.5}
 p_authors <- DimPlot(obj, reduction = "umap", group.by = "subclass", label = TRUE, repel = TRUE, label.size = 3) +
   NoLegend() + labs(title = "Annotation of the authors")
 p_ours <- DimPlot(obj, reduction = "umap", group.by = "our_annotation", label = TRUE, repel = TRUE, label.size = 3) +
   NoLegend() + labs(title = paste0("Our clustering (resolution ", chosen_resolution, ") and annotation"))
-p_PP_F07 <- (p_authors | p_ours) +
+p_PP_F10 <- (p_authors | p_ours) +
   plot_annotation(tag_levels = "A", theme = theme_project(),
                   title = "Annotation of the authors and our own annotation on the same UMAP")
-p_PP_F07
-save_figure(p_PP_F07, "PP_F07_umap_authors_vs_ours", fig_dir, width = 16, height = 7.5)
+p_PP_F10
+save_figure(p_PP_F10, "PP_F10_umap_authors_vs_ours", fig_dir, width = 16, height = 7.5)
 ```
 
-**Figure PP-F07 – Annotation of the authors and our own annotation on the same UMAP.** UMAP of
+**Figure PP-F10 – Annotation of the authors and our own annotation on the same UMAP.** UMAP of
 `r format(ncol(obj), big.mark = ",")` nuclei (30 principal components of the 2,000 most variable genes). (A) 27
 subclasses of the authors [1]. (B) Our clusters (Louvain, resolution `r chosen_resolution`,
 `r nlevels(obj$our_cluster)` clusters), each named with marker genes [1, 5].
@@ -886,11 +999,11 @@ authors', each island carries the same name in A and B. An island with one name 
 that we name differently.
 :::
 
-```{r fig-PP-F08, fig.width=11, fig.height=9}
+```{r fig-PP-F11, fig.width=11, fig.height=9}
 # share of the nuclei of each of our cell types (rows) in each subclass of the authors (columns)
 share <- as.data.frame(prop.table(table(ours = obj$our_annotation, authors = obj$subclass), margin = 1))
 
-p_PP_F08 <- ggplot(share, aes(authors, ours, fill = Freq)) +
+p_PP_F11 <- ggplot(share, aes(authors, ours, fill = Freq)) +
   geom_tile(colour = "white") +
   scale_fill_gradient(low = "white", high = "#3849a2", labels = scales::percent, name = "Share of\nthe nuclei") +
   labs(x = "Subclass of the authors", y = "Our annotation",
@@ -898,11 +1011,11 @@ p_PP_F08 <- ggplot(share, aes(authors, ours, fill = Freq)) +
        subtitle = paste0("Adjusted Rand index = ", ari)) +
   theme_project() +
   theme(axis.text.x = element_text(angle = 45, hjust = 1), panel.grid = element_blank())
-p_PP_F08
-save_figure(p_PP_F08, "PP_F08_cluster_correspondence", fig_dir, width = 11, height = 9)
+p_PP_F11
+save_figure(p_PP_F11, "PP_F11_cluster_correspondence", fig_dir, width = 11, height = 9)
 ```
 
-**Figure PP-F08 – Correspondence between our annotation and the subclasses of the authors.** For each name of our
+**Figure PP-F11 – Correspondence between our annotation and the subclasses of the authors.** For each name of our
 annotation (rows), share of its nuclei in each subclass of the authors (columns).
 
 ::: {.callout-tip title="How to read"}
@@ -915,7 +1028,7 @@ columns is one of our cell types that mixes several subclasses of the authors.
   the annotation of the authors is ARI = `r ari`; `r same_name` % of the nuclei receive the same name in both
   annotations.
 - Subclasses of the authors without a cluster of their own: `r if (length(not_found) == 0) "none" else paste(not_found, collapse = ", ")`.
-- Most subclasses of the authors correspond to clusters of their own (dark diagonal of PP-F08), including all glial
+- Most subclasses of the authors correspond to clusters of their own (dark diagonal of PP-F11), including all glial
   subclasses and all excitatory subclasses except EN_L5_ET. Some are split into several clusters that receive the same
   name: Astro (4 clusters), IN_ADARB2 (3), and Oligo, Micro, EN_L2_3_IT and EN_L3_5_IT_2 (2 each).
 - The subclasses without a cluster of their own are merged with a close cell type that shares their markers: the VIP,
@@ -924,21 +1037,28 @@ columns is one of our cell types that mixes several subclasses of the authors.
   deep-layer clusters.
 :::
 
-**Which annotation do we use in the next questions?** We keep the 27 subclasses of the authors for Q1 to Q5. Our own
-clustering and annotation recover most of them (PP-F07, PP-F08), which validates them independently; the others are
-small subclasses that our clustering merges with a close cell type. The annotation of the
-authors was built hierarchically on more than 6 million nuclei of several cohorts [1], whereas our clustering uses
-`r format(ncol(obj), big.mark = ",")` nuclei; keeping it also makes our results directly comparable with the atlas.
+**Which annotation do we use in the next questions?** We made our own clustering and annotation to see whether we
+would find the same cell types as the authors. We find most of them (ARI = `r ari`, `r same_name` % of the nuclei with
+the same name, PP-F10 and PP-F11), which validates their annotation independently. We still keep the 27 subclasses of
+the authors for Q1 to Q5, for three reasons:
 
-```{r fig-PP-F09, fig.width=8, fig.height=7}
-p_PP_F09 <- DimPlot(obj, reduction = "umap", group.by = "group", shuffle = TRUE, cols = col_groups) +
+- **finer cell types**: our clustering merges some small subclasses with a close cell type (for example the VIP and
+  LAMP5 interneurons, SMC and pericytes, PVM and microglia), whereas the authors separate them;
+- **more data**: the annotation of the authors was built hierarchically on more than 6 million nuclei of several
+  cohorts [1], whereas our clustering uses `r format(ncol(obj), big.mark = ",")` nuclei (at most
+  `r max_nuclei_per_donor` per donor);
+- **comparability**: with the same cell types as the atlas, our results can be compared directly with the published
+  ones.
+
+```{r fig-PP-F12, fig.width=8, fig.height=7}
+p_PP_F12 <- DimPlot(obj, reduction = "umap", group.by = "group", shuffle = TRUE, cols = col_groups) +
   labs(title = "Diagnoses on our UMAP")
-p_PP_F09
-save_figure(p_PP_F09, "PP_F09_umap_group", fig_dir, width = 8, height = 7)
+p_PP_F12
+save_figure(p_PP_F12, "PP_F12_umap_group", fig_dir, width = 8, height = 7)
 ```
 
-**Figure PP-F09 – UMAP of `r format(ncol(obj), big.mark = ",")` nuclei coloured by diagnosis.** Same UMAP as Figure
-PP-F04.
+**Figure PP-F12 – UMAP of `r format(ncol(obj), big.mark = ",")` nuclei coloured by diagnosis.** Same UMAP as Figure
+PP-F07.
 
 ::: {.callout-tip title="How to read"}
 If one diagnosis formed its own island, the disease would create a new cell state. Mixed colours mean that the same cell
@@ -950,7 +1070,7 @@ types are found in the three groups.
 - **A coloured area of a UMAP is not a result**: only a donor-level test can conclude (Q1, Q2).
 :::
 
-## Step 9 – Pseudobulk: one sample per donor and cell type (input of Q2 and Q5)
+## Step 12 – Pseudobulk: one sample per donor and cell type (input of Q2 and Q5)
 
 **What we do and why.** For each donor, we sort its nuclei by cell type and add up their counts, gene by gene. For
 example, all the microglia of donor 1 become one "sample", all its astrocytes another one. We obtain one sample per
@@ -1007,9 +1127,10 @@ limma-voom) compute their own normalisation.
 | Donors analysed | `r nrow(sel)` (`r sum(sel$group == "Control")` controls, `r sum(sel$group == "SCZ")` SCZ, `r sum(sel$group == "BD")` BD), one brain bank | PP-F01 |
 | Main limit | genetic ancestry confounded with diagnosis | PP-F02 |
 | Data quality | good, already filtered by the authors; nuclei, hence almost no mitochondrial reads | PP-F03 |
-| Annotation | 27 subclasses of the authors, checked with their marker genes | PP-F04 to PP-F06 |
-| Our own clustering and annotation | `r nlevels(obj$our_cluster)` clusters; agreement with the authors: ARI = `r ari`, `r same_name` % of the nuclei with the same name | PP-F07, PP-F08 |
-| New cell types in disease? | no: the three groups are mixed on the UMAP | PP-F09 |
+| Principal components | 30 kept for the UMAP and our clustering (elbow around 10-15) | PP-F04 to PP-F06 |
+| Our own clustering and annotation | `r nlevels(obj$our_cluster)` clusters; agreement with the authors: ARI = `r ari`, `r same_name` % of the nuclei with the same name | PP-F10, PP-F11 |
+| Annotation | 27 subclasses of the authors, checked with their marker genes | PP-F07 to PP-F09 |
+| New cell types in disease? | no: the three groups are mixed on the UMAP | PP-F12 |
 | Input of Q1 | nuclei per donor and subclass (all `r format(sum(nuclei_donor_subclass), big.mark = ",")` nuclei) | - |
 | Input of Q2 and Q5 | pseudobulk matrix (all nuclei), raw counts, `r format(sum(pb$description$n_nuclei >= nuclei_min), big.mark = ",")` usable columns | - |
 | Input of Q4 | Seurat object, `r format(ncol(obj), big.mark = ",")` nuclei (at most `r max_nuclei_per_donor` per donor), normalised | - |
