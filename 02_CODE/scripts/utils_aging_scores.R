@@ -53,7 +53,7 @@ select_celltypes <- function(desc, cell_types, min_nuclei = 20, min_donors = 10)
 # Scores
 # ---------------------------------------------------------------------------
 
-# Scores the pseudobulk profiles of one cell type (one column per donor) with AddModuleScore (method seen in the TP):
+# Scores the pseudobulk profiles of one cell type (one column per donor) with AddModuleScore:
 # the profiles are log-normalised (NormalizeData), then each signature is compared with control genes of similar
 # expression level, so the score does not depend on sequencing depth. Signatures with too few genes are skipped.
 # Returns one row per donor and signature.

@@ -74,8 +74,8 @@ ask whether, in some cell types, patients have the transcriptomic profile of **o
 **What we will not claim.** A profile that resembles ageing does not mean that the disease causes ageing: treatments,
 smoking, metabolic disorders and cause of death are other possible explanations, discussed in the report.
 
-**Why signature scores.** Each hallmark is measured with `AddModuleScore()` [7], the Seurat function used in the
-practicals to score gene signatures. It gives one interpretable number for a named biological process, it corrects for
+**Why signature scores.** Each hallmark is measured with `AddModuleScore()` [7], the Seurat function used to score
+gene signatures. It gives one interpretable number for a named biological process, it corrects for
 the general expression level, and it only needs published gene lists, which suits a cohort with a limited number of
 controls per cell type.
 
@@ -131,7 +131,7 @@ p_reasoning
 
 | Package | Used for |
 |---------|----------|
-| `Seurat` | `NormalizeData()` and `AddModuleScore()` (seen in the practicals) |
+| `Seurat` | `NormalizeData()` and `AddModuleScore()` |
 | `dplyr`, `tidyr`, `ggplot2`, `patchwork` | tables and figures (`patchwork` assembles lettered panels) |
 
 ```{r setup}
@@ -403,7 +403,7 @@ signatures; 0 = nothing in common, 1 = identical).
 ## Step A2 – Scores per donor and cell type
 
 **How a score is computed.** For one cell type, the pseudobulk profiles of all donors are log-normalised
-(`NormalizeData()`, as in the practicals). `AddModuleScore()` then takes, for each donor, the mean expression of the
+(`NormalizeData()`). `AddModuleScore()` then takes, for each donor, the mean expression of the
 signature genes and subtracts the mean expression of random "control" genes with a similar expression level. A positive
 score means that the signature genes are higher than comparable genes in that donor's cells; using control genes of the
 same level removes the effect of sequencing depth.
