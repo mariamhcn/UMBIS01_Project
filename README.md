@@ -2,25 +2,31 @@
 
 **Shared and distinct molecular alterations in the human dorsolateral prefrontal cortex: from cellular composition to gene expression, pathways, intercellular communication and transcriptomic ageing.**
 
-## 1. Scientific question
 
-Schizophrenia (SCZ) and bipolar disorder (BD) share genetic and molecular features, but whether their transcriptional alterations involve the same cellular populations and biological mechanisms remains unresolved. The PsychAD atlas provides a cell-resolved framework for investigating this question in the human brain [1–3].
+## 1. Scientific background and hypotheses
 
-**Do SCZ and BD share cell-type-specific molecular alterations in the human prefrontal cortex, and could these alterations be associated with changes in neuronal–glial communication and ageing-related transcriptional profiles?**
+Schizophrenia (SCZ) and bipolar disorder (BD) share genetic and molecular features, yet the extent to which these disorders affect the same cellular populations and biological mechanisms remains incompletely understood [1-4].
 
-Three hypotheses guide the project:
+Single-nucleus transcriptomics provides an opportunity to investigate these alterations at cell-subclass resolution, particularly in the human dorsolateral prefrontal cortex (DLPFC).
 
-| Hypothesis | Biological question | Analysis |
+### Study objective
+
+This study aims to characterise shared and distinct cell-type specific molecular alterations in SCZ and BD and investigate their relationship with functional pathways, neuronal-glial communication and ageing-related transcriptional profiles.
+
+### Research hypotheses
+
+| Hypothesis | Biological rationale | Associated notebooks |
 |---|---|---|
-| H1 | Do distinct gene-expression signatures converge on shared biological functions ? | Q2–Q3 |
-| H2 | Do SCZ and BD show shared and distinct alterations in inferred intercellular signaling ? | Q4 |
-| H3 | Do disease-associated transcriptional profiles resemble ageing, and is their rate of age-associated change increased ? | Q5 |
+| **H1 — Functional convergence** | SCZ and BD affect shared biological functions, despite partly distinct differentially expressed genes. | Differential expression and functional enrichment |
+| **H2 — Altered intercellular communication** | Alterations in ligand, receptor and neurotransmission-associated gene expression may reshape inferred neuronal–glial signalling in both disorders. | Cell–cell communication |
+| **H3 — Transcriptomic ageing** | Disease-associated transcriptional alterations may reflect ageing-like profiles in specific neuronal and glial populations, potentially involving accelerated age-associated changes. | Transcriptomic ageing |
 
-Q1 establishes the cellular composition context without restricting subsequent analyses to populations with significant proportion changes.
+Cellular composition is first investigated to establish the biological context of subsequent molecular analyses, without restricting them to populations exhibiting significant abundance differences.
+
 
 ## 2. Dataset and preprocessing
 
-- **Source :** [PsychAD — CZ CELLxGENE collection](https://cellxgene.cziscience.com/collections/84ce6837-548d-4a1f-919f-0bc0d9a3952f).
+- **Source :** [PsychAD — CZ CELLxGENE collection](https://cellxgene.cziscience.com/collections/84ce6837-548d-4a1f-919f-0bc0d9a3952f). [5,6]
 - **Cohort :** Human Brain Collection Core (HBCC), human dorsolateral prefrontal cortex (DLPFC), post-mortem single-nucleus RNA sequencing (snRNA-seq).
 - **Selection :** adults aged at least 20 years, with the diagnostic and clinical eligibility criteria documented in the preprocessing notebook.
 
@@ -31,55 +37,65 @@ Q1 establishes the cellular composition context without restricting subsequent a
 | BD | 54 |
 | **Total** | **224** |
 
-The selected cohort contains **1 123 085 nuclei** and **27 annotated cell subclasses**. The original atlas annotations were retained; an independent clustering and marker-based annotation check yielded 29 clusters, an adjusted Rand index of 0.70 and 92% nucleus-level label agreement. The source data were already quality-filtered by the atlas authors.
+The selected cohort contains **1 123 085 nuclei** and **27 annotated cell subclasses**. The original atlas annotations were retained; an independent clustering and marker-based annotation check yielded 29 clusters, an adjusted Rand index of 0.70 and 92% nucleus-level label agreement. The source data were already quality-filtered by the atlas authors. [7-10]
 
 Preprocessing generates full-cohort counts and two complementary expression representations:
 
 | Representation | Dimensions and role |
 |---|---|
-| Full nucleus counts per donor and subclass | All selected nuclei, donor-level composition (Q1) |
-| Pseudobulk raw counts | 34 176 genes x 6 048 possible donor–subclass profiles (4 116 with at least 20 nuclei before Q2 subclass eligibility filtering). Donor-level expression and ageing analyses (Q2, Q5) |
-| Normalized Seurat object | 44,588 nuclei, at most 200 per donor. Visualization, annotation checks and communication inference (Q4) |
+| Full nucleus counts per donor and subclass | All selected nuclei, donor-level composition |
+| Pseudobulk raw counts | 34 176 genes x 6 048 possible donor–subclass profiles (4 116 with at least 20 nuclei before subclass eligibility filtering). Donor-level expression and ageing analyses |
+| Normalized Seurat object | 44,588 nuclei, at most 200 per donor. Visualization, annotation checks and communication inference |
 
 Age, sex and genetic ancestry are considered in donor-level models. Genetic ancestry is strongly imbalanced across diagnoses, adjustment reduces but cannot eliminate this potential confounding.
 
-## 3. Analysis workflow
+## 3. Analytical strategy
 
-The notebooks contain the scientific rationale, executable R code, visualizations, interpretation and references. Download rendered HTML reports and open them locally in a browser if GitHub displays their source instead of the rendered page.
+The analytical workflow integrates complementary approaches, from cellular composition to gene expression, functional enrichment, intercellular communication and transcriptomic ageing.
 
-| Step | Notebook source | Methods |
+Each notebook provides the methodological rationale, reproducible R code, results, figures, biological interpretation and references.
+
+| Notebook | Analytical approach | Scientific objective |
 |---|---|---|
-| Preprocessing | [01_preprocessing.qmd](02_CODE/01_preprocessing.qmd) | HDF5 input, QC, Seurat, PCA/UMAP, clustering, pseudobulk aggregation |
-| Q1 — Composition | [02_Q1_composition.qmd](02_CODE/02_Q1_composition.qmd) | Donor-level proportions, propeller/limma, sensitivity analyses |
-| Q2 — Differential expression | [03_Q2_differential_expression.qmd](02_CODE/03_Q2_differential_expression.qmd) | DESeq2, named genes, cross-disorder concordance and direct contrast |
-| Q3 — Functional enrichment | [04_Q3_pathway_enrichment.qmd](02_CODE/04_Q3_pathway_enrichment.qmd) | ORA, GSEA, GO Biological Process, Hallmark, Reactome, SynGO, leading-edge overlap |
-| Q4 — Cell–cell communication | [05_Q4_cell_communication.qmd](02_CODE/05_Q4_cell_communication.qmd) | CellChat, NeuronChat, balanced donor-aware nucleus sampling, NeuronChat subsampling sensitivity |
-| Q5 — Transcriptomic ageing | [06_Q5_transcriptomic_aging.qmd](02_CODE/06_Q5_transcriptomic_aging.qmd) | Ageing signatures, donor-level offset and slope models, age–disease gene concordance |
+| [01 — Preprocessing](02_CODE/01_preprocessing.qmd) | Seurat, clustering, annotation assessment and pseudobulk aggregation | Establish a common analytical dataset |
+| [02 — Cellular composition](02_CODE/02_Q1_composition.qmd) | Propeller, limma and sensitivity analyses | Characterise relative cellular abundance |
+| [03 — Differential expression](02_CODE/03_Q2_differential_expression.qmd) | Donor-level pseudobulk DESeq2 | Identify shared and distinct transcriptional alterations (H1) |
+| [04 — Functional enrichment](02_CODE/04_Q3_pathway_enrichment.qmd) | ORA, GSEA, SynGO and leading-edge analysis | Investigate functional convergence and divergence (H1) |
+| [05 — Cell–cell communication](02_CODE/05_Q4_cell_communication.qmd) | CellChat, NeuronChat and subsampling sensitivity | Investigate predicted signalling alterations (H2) |
+| [06 — Transcriptomic ageing](02_CODE/06_Q5_transcriptomic_aging.qmd) | Ageing signatures, linear models and gene-level concordance | Distinguish ageing-like profiles from accelerated age-associated changes (H3) |
+
+Rendered HTML notebooks can be downloaded and opened locally for easier navigation.
 
 ```mermaid
 flowchart TD
-    P[PsychAD HBCC preprocessing] --> C[Donor-level nucleus counts]
-    P --> B[Raw pseudobulk counts]
-    P --> S[Normalized sampled Seurat object]
-    C --> Q1[Q1 : composition]
-    B --> Q2[Q2 : differential expression]
-    Q2 --> Q3[Q3 : functional enrichment]
-    S --> Q4[Q4 : communication inference]
-    Q4 --> QS[NeuronChat: subsampling sensitivity]
-    B --> Q5[Q5 : transcriptomic ageing]
-    Q2 --> Q5
-    Q1 --> I[Integrated biological interpretation]
-    Q3 --> I
-    Q4 --> I
-    QS --> I
-    Q5 --> I
+    P[PsychAD HBCC preprocessing] --> C[Cellular composition]
+    P --> PB[Donor-level pseudobulk counts]
+    P --> S[Normalised Seurat object]
+
+    PB --> DE[Differential expression]
+    DE --> FE[Functional enrichment]
+    FE --> H1[H1 - Functional convergence]
+
+    S --> CC[CellChat and NeuronChat]
+    CC --> RS[Subsampling sensitivity]
+    CC --> H2[H2 - Altered intercellular communication]
+    RS --> H2
+
+    PB --> AG[Transcriptomic ageing]
+    DE --> AG
+    AG --> H3[H3 - Ageing-like transcriptional profiles]
+
+    C --> I[Integrated biological interpretation]
+    H1 --> I
+    H2 --> I
+    H3 --> I
 ```
 
-## 4. Main findings
+## 4. Results
 
-### Q1 - Cell-type composition
+### Cellular composition establishes the context of molecular alterations
 
-Donor-level proportion tests with adjustment for age, sex and ancestry revealed few detectable composition differences [4-6].
+Donor-level proportion tests with adjustment for age, sex and ancestry revealed few detectable composition differences [11-12].
 
 - Microglia had a lower relative proportion in SCZ (FDR = 0.020) and BD (FDR = 0.037), with stronger sensitivity-analysis support in SCZ.
 - Oligodendrocytes had a lower relative proportion in BD (FDR = 0.037), but this result was sensitive to ancestry and dissection-related considerations.
@@ -87,9 +103,11 @@ Donor-level proportion tests with adjustment for age, sex and ancestry revealed 
 
 These are relative abundance differences, not evidence of absolute cell loss.
 
-### Q2 - Cell-type-specific differential expression
+### H1 - Shared biological functions despite heterogeneous transcriptional alterations
+#### Partial gene-level convergence between SCZ and BD
+*Notebook 02 - Cellular composition*
 
-DESeq2 was fitted independently in each eligible subclass using raw donor-level pseudobulk counts, adjusting for age, sex and genetic ancestry [4,7–9]. After filtering, **4 042 profiles across 23 subclasses** were retained. Three diagnostic contrasts per subclass produced **69 comparisons and 2 218 101 gene-level records**. Significance was defined as FDR < 0.05 within each subclass and contrast.
+DESeq2 was fitted independently in each eligible subclass using raw donor-level pseudobulk counts, adjusting for age, sex and genetic ancestry [13-15]. After filtering, **4 042 profiles across 23 subclasses** were retained. Three diagnostic contrasts per subclass produced **69 comparisons and 2 218 101 gene-level records**. Significance was defined as FDR < 0.05 within each subclass and contrast.
 
 | Contrast | Significant gene–subclass events | Higher expression | Lower expression |
 |---|---:|---:|---:|
@@ -101,13 +119,14 @@ These totals count gene–subclass events, not unique genes across all populatio
 
 - `EN_L2_3_IT` excitatory neurons showed the most DEGs in SCZ (2 455); astrocytes showed the most in BD (1 103, including 893 with higher expression).
 - Concordant shared DEGs were particularly represented in `EN_L2_3_IT` (192), astrocytes (183), pericytes (144) and microglia (74). Microglia exhibited the highest cross-disorder genome-wide effect-size correlation (Spearman ρ = 0.535).
-- Molecular examples include **PELI2, SLC26A11, BCYRN1 and PRDX6** among the highlighted expression changes, **ARID5A** illustrates concordant disease-associated expression, while **MYL10** and **IGF2BP1** illustrate direct diagnostic differences in `EN_L2_3_IT` [10-12]. That subclass also had the most direct SCZ-BD DEGs (164).
+- Shared upregulation of **BCYRN1** and **PELI2**, alongside downregulation of **EMBP1**, illustrates transcriptional convergence within EN_L2_3_IT neurons. Conversely, **MYL10** and **IGF2BP1** highlight direct diagnostic differences [16–17]. That subclass also had the most direct SCZ-BD DEGs (164).
 
 Gene-level convergence is partial and heterogeneous. A gene significant in only one case–control comparison is not necessarily different between diseases; the direct contrast is needed to support that claim.
 
-### Q3 - Functional convergence and synaptic divergence
+#### Functional convergence in glial cells and synaptic divergence in neurons
+*Notebook 03 - Differential expression*
 
-ORA on significant genes and GSEA on the full signed Wald-statistic rankings were applied to GO, Hallmark, Reactome and SynGO collections [13-20]. The following findings are documented in the Q3 notebook's interpretation and conclusion :
+ORA on significant genes and GSEA on the full signed Wald-statistic rankings were applied to GO, Hallmark, Reactome and SynGO collections [18-24]. The following findings are documented in the Q3 notebook's interpretation and conclusion :
 
 - Shared inflammatory and stress-associated programs include interferon responses, IL6/STAT3 and TNFA signaling, hypoxia and mTORC1 signaling, particularly in astrocytes, microglia, OPCs and pericytes.
 - Hallmark pathway profiles correlate more strongly between diseases in these glial and vascular subclasses (ρ = 0.67-0.83) than in neurons (ρ = 0.04-0.51). Pathway concordance exceeds gene-level concordance in 18 of 23 subclasses.
@@ -117,9 +136,11 @@ ORA on significant genes and GSEA on the full signed Wald-statistic rankings wer
 
 **H1 is partially supported :** functional convergence is strongest in glial and vascular populations, while neuronal and synaptic programs are more heterogeneous.
 
-### Q4 - Inferred cell–cell communication
+### H2 - Altered neuronal–glial and neurotransmitter-associated communication
 
-CellChat and NeuronChat were applied to the same primary balanced sample of **5 100 nuclei**: 100 nuclei per diagnosis and eligible subclass, across **17 subclasses** retained from 27 using a minimum of 100 nuclei and 20 donors per diagnosis. Sampling is donor-aware (seed 28), and each framework uses 100 permutations [21–23]. The following table describes the primary subsample.
+*Notebook 05 - Cell–cell communication*
+
+CellChat and NeuronChat were applied to the same primary balanced sample of **5 100 nuclei**: 100 nuclei per diagnosis and eligible subclass, across **17 subclasses** retained from 27 using a minimum of 100 nuclei and 20 donors per diagnosis. Sampling is donor-aware (seed 28), and each framework uses 100 permutations [25–27]. The following table describes the primary subsample.
 
 | Network measure | Control | SCZ | BD |
 |---|---:|---:|---:|
@@ -133,7 +154,7 @@ CellChat and NeuronChat were applied to the same primary balanced sample of **5 
 | Glutamate-associated active pairs | 90 | 90 | 90 |
 | Glutamate-associated weight | 36.456 | 30.705 | 28.312 |
 
-**CellChat:** all subclass-level directed pairs remain connected, including within-subclass interactions, despite a reduced repertoire of predicted molecular links. OPCs are involved in eight of the ten largest neuronal–glial weight differences. NRXN, ADGRL, PTPR and NRG are among the prioritized signaling mechanisms. Reduced inferred **LRFN5–PTPRD**, **NRXN1–CLSTN2** and **NRG1–ERBB4** communication contrasts with selected increases such as **NRXN3–CLSTN2** and **FLRT2–UNC5C**, indicating molecular heterogeneity. The known roles of neurexins and PTPRD in cellular recognition and synaptic organization provide biological context [26,27].
+**CellChat:** all subclass-level directed pairs remain connected, including within-subclass interactions, despite a reduced repertoire of predicted molecular links. OPCs are involved in eight of the ten largest neuronal–glial weight differences. NRXN, ADGRL, PTPR and NRG are among the prioritized signaling mechanisms. Reduced inferred **LRFN5–PTPRD**, **NRXN1–CLSTN2** and **NRG1–ERBB4** communication contrasts with selected increases such as **NRXN3–CLSTN2** and **FLRT2–UNC5C**, indicating molecular heterogeneity. The known roles of neurexins and PTPRD in cellular recognition and synaptic organization provide biological context [28,29].
 
 **NeuronChat (primary subsample):** total inferred neural communication weight decreases by 17.0% in SCZ and 23.4% in BD relative to controls. GABA-associated weight decreases by 53.6% and 74.8%, respectively, while glutamate-associated weight decreases by 15.8% and 22.3%. GABA-associated networks also have fewer active pairs, whereas the number of glutamate-associated pairs is unchanged.
 
@@ -146,15 +167,16 @@ CellChat and NeuronChat were applied to the same primary balanced sample of **5 
 | Glutamate | SCZ | −15.78 | +5.54 | +24.12 | +5.54 | 1/3 |
 | Glutamate | BD | −22.30 | +11.85 | −3.25 | −3.25 | 2/3 |
 
-Reduced inferred GABAergic communication is consistent in direction across the three subsamples in both disorders, with less variation in SCZ. The magnitude of the reduction and its ranking between diagnoses are not consistently reproduced; glutamatergic changes vary in both direction and magnitude. GABA-associated reductions therefore represent the most sampling-stable neurotransmitter-associated finding. Published studies of inhibitory-neuron transcripts provide biological context [24,25], without validating the inferred network changes.
+Reduced inferred GABAergic communication is consistent in direction across the three subsamples in both disorders, with less variation in SCZ. The magnitude of the reduction and its ranking between diagnoses are not consistently reproduced; glutamatergic changes vary in both direction and magnitude. GABA-associated reductions therefore represent the most sampling-stable neurotransmitter-associated finding. Published studies of inhibitory-neuron transcripts provide biological context [30,31], without validating the inferred network changes.
 
 The generated sensitivity figure (`Q4_F06_NeuronChat_sensitivity.png`) shows one point per subsample and a horizontal reference line at zero change. These are descriptive repetitions, not independent biological replicates.
 
 **H2 receives exploratory support:** OPC-associated interactions and adhesion-related signaling are candidate mechanisms identified by CellChat, while reduced inferred GABAergic communication is directionally consistent across the three NeuronChat subsamples. Glutamatergic changes and the relative magnitude of GABAergic reductions between diagnoses are sampling-sensitive. CellChat robustness was not assessed. The two tools use the same underlying expression data; pooled-network differences are descriptive, not donor-level tests of disease effects or independent functional validation.
 
-### Q5 - Ageing-like transcriptional profiles
+### H3 - Shared ageing-like transcriptional profiles without evidence of accelerated ageing
+*Notebook 06 - Transcriptomic ageing*
 
-Published ageing signatures were evaluated in donor-level pseudobulk profiles; only signatures associated with age in controls were used to construct subclass-specific composite scores. Age-adjusted diagnostic offsets and age-by-diagnosis interactions were examined separately, with gene-level concordance providing a complementary analysis [28–39].
+Published ageing signatures were evaluated in donor-level pseudobulk profiles; only signatures associated with age in controls were used to construct subclass-specific composite scores. Age-adjusted diagnostic offsets and age-by-diagnosis interactions were examined separately, with gene-level concordance providing a complementary analysis [32-41].
 
 - Age-associated composite scores were constructed for 13 of 23 subclasses. Several neuronal and glial populations show older-looking expression profiles in both disorders.
 - Examples of apparent age-equivalent offsets (Fieller 95% confidence intervals, rounded):
@@ -174,9 +196,18 @@ These estimates express a score shift relative to the control age association; t
 
 ## 5. Integrated conclusion
 
-The HBCC data support partially shared transcriptional alterations in SCZ and BD rather than a single common disease signature. Functional convergence is strongest in glial and vascular populations, whereas neuronal and synaptic programs show greater heterogeneity. OPC-associated signaling and adhesion-related molecular interactions emerge as exploratory candidates. Reduced inferred GABAergic communication is consistent across the three tested nucleus subsamples, whereas glutamatergic changes are sampling-sensitive. Several cell populations also exhibit ageing-like transcriptomic shifts.
+Our findings reveal partially shared molecular alterations in schizophrenia and bipolar disorder, with distinct patterns of convergence across cellular and molecular scales.
 
-The results distinguish cellular abundance, differential expression, pathway enrichment, predicted signaling and ageing-related expression. Their convergence generates biological hypotheses but does not demonstrate a causal relationship between these levels of analysis.
+| Hypothesis | Main findings | Interpretation |
+|---|---|---|
+| **H1 - Functional convergence** | Partial gene-level overlap, strong pathway concordance in glial and vascular populations, and heterogeneous neuronal synaptic signatures. | Partially supported |
+| **H2 - Altered intercellular communication** | OPC-associated interactions, alterations in adhesion-related signalling and consistent reductions in inferred GABAergic communication across three nucleus subsamples. | Exploratory support |
+| **H3 - Transcriptomic ageing** | Shared ageing-like transcriptional offsets in several neuronal and glial populations, without significant evidence of increased age-associated slopes relative to controls. | Partially supported |
+
+Together, these results suggest that SCZ and BD share molecular alterations particularly involving glial functional programmes, neuronal-glial signalling and ageing-associated transcriptional profiles, while retaining distinct neuronal and synaptic signatures.
+
+These findings provide candidate mechanisms for further investigation rather than evidence of causal relationships. Independent cohort
+replication, donor-level communication analyses and experimental validation are required to establish their biological and functional relevance.
 
 ## 6. Repository organization
 
@@ -290,72 +321,123 @@ The sensitivity analysis runs nine NeuronChat inferences sequentially (three dia
 
 | Contributor | Primary analysis responsibilities |
 |---|---|
-| Myriam S. | Donor selection, preprocessing and Q1 composition |
-| Mariam H. | Q2 differential expression and Q4 communication |
-| Ann-Solène A. | Q3 functional enrichment and Q5 transcriptomic ageing |
+| Myriam S. | Donor selection, preprocessing, annotation assessment and cellular composition |
+| Mariam H. | Pseudobulk differential expression, cell–cell communication inference and GitHub repository organisation |
+| Ann-Solène A. | Functional enrichment, gene-set curation and transcriptomic ageing |
 
-The analyses were discussed and reviewed collaboratively. See the accompanying report for the detailed breakdown of contributions to coding, interpretation, figures, writing and presentation.
+Detailed individual contributions to analysis design, implementation, biological interpretation, figures, report writing and oral presentation are documented in the accompanying report.
 
 ## 10. References and resources
 
-Selected project references, consolidated from the notebooks and organized by topic. The numbered references in individual notebooks remain local to each notebook. Publication details below follow the cited notebook sources; the original publications provide the authoritative bibliographic records.
+### Scientific background
 
-### Dataset, preprocessing and statistical analysis
+1. Gandal, M. J., et al. "Shared Molecular Neuropathology across Major Psychiatric Disorders Parallels Polygenic Overlap." *Science*, vol. 359, 2018, pp. 693–697. https://doi.org/10.1126/science.aad6469.
 
-1. Fullard J. F. et al. (2025). Population-scale cross-disorder atlas of the human prefrontal cortex at single-cell resolution. *Scientific Data*, 12, 954. https://doi.org/10.1038/s41597-025-04687-5
-2. Lee D. et al. (2026). Single-cell atlas of transcriptomic vulnerability across brain disorders. *Nature*, 657, 988–1002. https://doi.org/10.1038/s41586-025-09573-z
-3. Hao Y. et al. (2024). Dictionary learning for integrative, multimodal and scalable single-cell analysis. *Nature Biotechnology*, 42, 293–304.
-4. Squair J. W. et al. (2021). Confronting false discoveries in single-cell differential expression. *Nature Communications*, 12, 5692. https://doi.org/10.1038/s41467-021-25960-2
-5. Phipson B. et al. (2022). propeller: testing for differences in cell type proportions in single cell data. *Bioinformatics*, 38, 4720–4726.
-6. Ritchie M. E. et al. (2015). limma powers differential expression analyses for RNA-sequencing and microarray studies. *Nucleic Acids Research*, 43, e47.
-7. Love M. I., Huber W. & Anders S. (2014). Moderated estimation of fold change and dispersion for RNA-Seq data with DESeq2. *Genome Biology*, 15, 550. https://doi.org/10.1186/s13059-014-0550-8
-8. Benjamini Y. & Hochberg Y. (1995). Controlling the false discovery rate: a practical and powerful approach to multiple testing. *Journal of the Royal Statistical Society B*, 57, 289–300.
-9. Ruzicka W. B. et al. (2024). Single-cell multi-cohort dissection of the schizophrenia transcriptome. *Science*, 384, eadg5136. https://doi.org/10.1126/science.adg5136
-10. Gandal M. J. et al. (2018). Shared molecular neuropathology across major psychiatric disorders parallels polygenic overlap. *Science*, 359, 693–697. https://doi.org/10.1126/science.aad6469
-11. Nyati K. K. et al. (2017). TLR4-induced NF-κB and MAPK signaling regulate the IL-6 mRNA stabilizing protein Arid5a. *Nucleic Acids Research*, 45, 2687–2703. https://doi.org/10.1093/nar/gkx064
-12. Gene annotation resources: NCBI Gene ([PELI2](https://www.ncbi.nlm.nih.gov/gene/57161), [SLC26A11](https://www.ncbi.nlm.nih.gov/gene/284129), [BCYRN1](https://www.ncbi.nlm.nih.gov/gene/618), [PRDX6](https://www.ncbi.nlm.nih.gov/gene/9588), [IGF2BP1](https://www.ncbi.nlm.nih.gov/gene/10642)); Human Protein Atlas ([MYL10](https://www.proteinatlas.org/ENSG00000106436-MYL10/summary/gene)).
+2. Ruzicka, W. B., et al. "Single-Cell Multi-Cohort Dissection of the Schizophrenia Transcriptome." *Science*, vol. 384, 2024, article eadg5136. https://doi.org/10.1126/science.adg5136.
 
-### Functional enrichment and disease biology
+3. Trubetskoy, V., et al. "Mapping Genomic Loci Implicates Genes and Synaptic Biology in Schizophrenia." *Nature*, vol. 604, 2022, pp. 502–508.
 
-13. Harvard Chan Bioinformatics Core. [Functional analysis of pseudobulk DE](https://hbctraining.github.io/Pseudobulk-for-scRNAseq-Quarto/lessons/10_functional_analysis_pseudobulk.html).
-14. Wu T. et al. (2021). clusterProfiler 4.0: a universal enrichment tool for interpreting omics data. *The Innovation*, 2, 100141.
-15. Subramanian A. et al. (2005). Gene set enrichment analysis: a knowledge-based approach for interpreting genome-wide expression profiles. *PNAS*, 102, 15545–15550.
-16. Zhou Y. et al. (2019). Metascape provides a biologist-oriented resource for the analysis of systems-level datasets. *Nature Communications*, 10, 1523.
-17. Liberzon A. et al. (2015). The Molecular Signatures Database hallmark gene set collection. *Cell Systems*, 1, 417–425.
-18. Koopmans F. et al. (2019). SynGO: an evidence-based, expert-curated knowledge base for the synapse. *Neuron*, 103, 217–234.
-19. Trubetskoy V. et al. (2022). Mapping genomic loci implicates genes and synaptic biology in schizophrenia. *Nature*, 604, 502–508.
-20. Mullins N. et al. (2021). Genome-wide association study of more than 40,000 bipolar disorder cases provides new insights into the underlying biology. *Nature Genetics*, 53, 817–829.
+4. Mullins, N., et al. "Genome-Wide Association Study of More than 40,000 Bipolar Disorder Cases Provides New Insights into the Underlying Biology." *Nature Genetics*, vol. 53, 2021, pp. 817–829.
+
+### Dataset and preprocessing
+
+5. Fullard, J. F., et al. "Population-Scale Cross-Disorder Atlas of the Human Prefrontal Cortex at Single-Cell Resolution." *Scientific Data*, vol. 12, 2025, article 954. https://doi.org/10.1038/s41597-025-04687-5.
+
+6. Lee, D., et al. "Single-Cell Atlas of Transcriptomic Vulnerability across Brain Disorders." *Nature*, vol. 657, 2026, pp. 988–1002. https://doi.org/10.1038/s41586-025-09573-z.
+
+7. Hao, Y., et al. "Dictionary Learning for Integrative, Multimodal and Scalable Single-Cell Analysis." *Nature Biotechnology*, vol. 42, 2024, pp. 293–304.
+
+8. Ma, S., et al. "Molecular and Cellular Evolution of the Primate Dorsolateral Prefrontal Cortex." *Science*, vol. 377, 2022, article eabo7257.
+
+9. Blondel, V. D., et al. "Fast Unfolding of Communities in Large Networks." *Journal of Statistical Mechanics: Theory and Experiment*, 2008, article P10008.
+
+10. Hubert, L., and P. Arabie. "Comparing Partitions." *Journal of Classification*, vol. 2, 1985, pp. 193–218.
+
+### Cellular composition
+
+11. Phipson, B., et al. "Propeller: Testing for Differences in Cell Type Proportions in Single Cell Data." *Bioinformatics*, vol. 38, 2022, pp. 4720–4726.
+
+12. Ritchie, M. E., et al. "Limma Powers Differential Expression Analyses for RNA-Sequencing and Microarray Studies." *Nucleic Acids Research*, vol. 43, 2015, article e47.
+
+### Differential expression
+
+13. Squair, J. W., et al. "Confronting False Discoveries in Single-Cell Differential Expression." *Nature Communications*, vol. 12, 2021, article 5692. https://doi.org/10.1038/s41467-021-25960-2.
+
+14. Love, M. I., et al. "Moderated Estimation of Fold Change and Dispersion for RNA-Seq Data with DESeq2." *Genome Biology*, vol. 15, 2014, article 550. https://doi.org/10.1186/s13059-014-0550-8.
+
+15. Benjamini, Y., and Y. Hochberg. "Controlling the False Discovery Rate: A Practical and Powerful Approach to Multiple Testing." *Journal of the Royal Statistical Society: Series B (Methodological)*, vol. 57, 1995, pp. 289–300.
+
+16. National Center for Biotechnology Information. *NCBI Gene*. Gene annotation records: [PELI2](https://www.ncbi.nlm.nih.gov/gene/57161), [SLC26A11](https://www.ncbi.nlm.nih.gov/gene/284129), [BCYRN1](https://www.ncbi.nlm.nih.gov/gene/618), [PRDX6](https://www.ncbi.nlm.nih.gov/gene/9588), and [IGF2BP1](https://www.ncbi.nlm.nih.gov/gene/10642).
+
+17. Human Protein Atlas. "MYL10." *The Human Protein Atlas*. https://www.proteinatlas.org/ENSG00000106436-MYL10/summary/gene.
+
+### Functional enrichment
+
+18. Harvard Chan Bioinformatics Core. "Functional Analysis of Pseudobulk DE." *Pseudobulk Differential Expression Analysis for Single-Cell RNA-Seq*. https://hbctraining.github.io/Pseudobulk-for-scRNAseq-Quarto/lessons/10_functional_analysis_pseudobulk.html.
+
+19. Wu, T., et al. "clusterProfiler 4.0: A Universal Enrichment Tool for Interpreting Omics Data." *The Innovation*, vol. 2, 2021, article 100141.
+
+20. Subramanian, A., et al. "Gene Set Enrichment Analysis: A Knowledge-Based Approach for Interpreting Genome-Wide Expression Profiles." *Proceedings of the National Academy of Sciences*, vol. 102, 2005, pp. 15545–15550.
+
+21. Zhou, Y., et al. "Metascape Provides a Biologist-Oriented Resource for the Analysis of Systems-Level Datasets." *Nature Communications*, vol. 10, 2019, article 1523.
+
+22. Liberzon, A., et al. "The Molecular Signatures Database Hallmark Gene Set Collection." *Cell Systems*, vol. 1, 2015, pp. 417–425.
+
+23. The Gene Ontology Consortium. "The Gene Ontology Knowledgebase in 2023." *Genetics*, vol. 224, 2023, article iyad031.
+
+24. Koopmans, F., et al. "SynGO: An Evidence-Based, Expert-Curated Knowledge Base for the Synapse." *Neuron*, vol. 103, 2019, pp. 217–234.
 
 ### Cell–cell communication
 
-21. Jin S. et al. (2021). Inference and analysis of cell-cell communication using CellChat. *Nature Communications*, 12, 1088. https://doi.org/10.1038/s41467-021-21246-9
-22. Jin S., Plikus M. V. & Nie Q. (2025). CellChat for systematic analysis of cell–cell communication from single-cell transcriptomics. *Nature Protocols*, 20, 180–219. https://doi.org/10.1038/s41596-024-01045-4
-23. Zhao W. et al. (2023). Inferring neuron-neuron communications from single-cell transcriptomics through NeuronChat. *Nature Communications*, 14, 1128. https://doi.org/10.1038/s41467-023-36800-w
-24. Okuda T. et al. (2024). Alterations in inhibitory neuron subtype-selective transcripts in the prefrontal cortex: comparisons across schizophrenia and mood disorders. *Psychological Medicine*, 54, 3896–3905. https://doi.org/10.1017/S0033291724002344
-25. Kiss D. et al. (2026). Cortical GABAergic neuron dysregulation in schizophrenia is age dependent. *Biological Psychiatry: Global Open Science*, 6, 100606. https://doi.org/10.1016/j.bpsgos.2025.100606
-26. Chofflet N. et al. (2025). Alpha-neurexins in health and disease. *Frontiers in Molecular Neuroscience*, 18, 1716782. https://doi.org/10.3389/fnmol.2025.1716782
-27. Kim S. et al. (2025). Synaptic and non-synaptic functions of PTPRD: a receptor tyrosine phosphatase at the crossroads of neural circuitry and metabolism. *Journal of Neurochemistry*, 169, e70292. https://doi.org/10.1111/jnc.70292
+25. Jin, S., et al. "Inference and Analysis of Cell-Cell Communication Using CellChat." *Nature Communications*, vol. 12, 2021, article 1088. https://doi.org/10.1038/s41467-021-21246-9.
 
-### Ageing and gene signature analysis
+26. Jin, S., et al. "CellChat for Systematic Analysis of Cell–Cell Communication from Single-Cell Transcriptomics." *Nature Protocols*, vol. 20, 2025, pp. 180–219. https://doi.org/10.1038/s41596-024-01045-4.
 
-28. López-Otín C. et al. (2023). Hallmarks of aging: an expanding universe. *Cell*, 186, 243–278.
-29. Mattson M. P. & Arumugam T. V. (2018). Hallmarks of brain aging: adaptive and pathological modification by metabolic states. *Cell Metabolism*, 27, 1176–1199.
-30. Kaufmann T. et al. (2019). Common brain disorders are associated with heritable patterns of apparent aging of the brain. *Nature Neuroscience*, 22, 1617–1623.
-31. McKinney B. C. et al. (2017). DNA methylation evidence against the accelerated aging hypothesis of schizophrenia. *npj Schizophrenia*, 3, 13.
-32. Fröhlich A. S. et al. (2024). Single-nucleus transcriptomic profiling of human orbitofrontal cortex reveals convergent effects of aging and psychiatric disease. *Nature Neuroscience*, 27, 2021–2032.
-33. Ling E. et al. (2024). A concerted neuron–astrocyte program declines in ageing and schizophrenia. *Nature*, 627, 604–611.
-34. Yang H. et al. (2026). Lifespan single-cell transcriptomic atlas of the human prefrontal cortex. *Nature*, 657, 1003–1015. https://doi.org/10.1038/s41586-026-10271-7
-35. Saul D. et al. (2022). A new gene set identifies senescent cells and predicts senescence-associated pathways across tissues. *Nature Communications*, 13, 4827.
-36. Galatro T. F. et al. (2017). Transcriptomic analysis of purified human cortical microglia reveals age-associated changes. *Nature Neuroscience*, 20, 1162–1171.
-37. The Gene Ontology Consortium (2023). The Gene Ontology knowledgebase in 2023. *Genetics*, 224, iyad031.
-38. Ciernik L. et al. (2026). Robust and efficient annotation of cell states through gene signature scoring. *Genome Research*, 36, 630–644. https://doi.org/10.1101/gr.280926.125
-39. Fieller E. C. (1954). Some problems in interval estimation. *Journal of the Royal Statistical Society B*, 16, 175–185.
+27. Zhao, W., et al. "Inferring Neuron-Neuron Communications from Single-Cell Transcriptomics through NeuronChat." *Nature Communications*, vol. 14, 2023, article 1128. https://doi.org/10.1038/s41467-023-36800-w.
 
-### Additional preprocessing references
+28. Chofflet, N., et al. "Alpha-Neurexins in Health and Disease." *Frontiers in Molecular Neuroscience*, vol. 18, 2025, article 1716782. https://doi.org/10.3389/fnmol.2025.1716782.
 
-40. Ma S. et al. (2022). Molecular and cellular evolution of the primate dorsolateral prefrontal cortex. *Science*, 377, eabo7257.
-41. Blondel V. D. et al. (2008). Fast unfolding of communities in large networks. *Journal of Statistical Mechanics*, P10008.
-42. Hubert L. & Arabie P. (1985). Comparing partitions. *Journal of Classification*, 2, 193–218.
+29. Kim, S., et al. "Synaptic and Non-Synaptic Functions of PTPRD: A Receptor Tyrosine Phosphatase at the Crossroads of Neural Circuitry and Metabolism." *Journal of Neurochemistry*, vol. 169, 2025, article e70292. https://doi.org/10.1111/jnc.70292.
 
-Software documentation: [DESeq2](https://bioconductor.org/packages/release/bioc/html/DESeq2.html), [CellChat](https://github.com/jinworks/CellChat), [NeuronChat](https://github.com/Wei-BioMath/NeuronChat), [Quarto](https://quarto.org/), [renv](https://rstudio.github.io/renv/).
+30. Okuda, T., et al. "Alterations in Inhibitory Neuron Subtype-Selective Transcripts in the Prefrontal Cortex: Comparisons across Schizophrenia and Mood Disorders." *Psychological Medicine*, vol. 54, 2024, pp. 3896–3905. https://doi.org/10.1017/S0033291724002344.
+
+31. Kiss, D., et al. "Cortical GABAergic Neuron Dysregulation in Schizophrenia Is Age Dependent." *Biological Psychiatry: Global Open Science*, vol. 6, 2026, article 100606. https://doi.org/10.1016/j.bpsgos.2025.100606.
+
+### Transcriptomic ageing and gene signature analysis
+
+32. López-Otín, C., et al. "Hallmarks of Aging: An Expanding Universe." *Cell*, vol. 186, 2023, pp. 243–278.
+
+33. Mattson, M. P., and T. V. Arumugam. "Hallmarks of Brain Aging: Adaptive and Pathological Modification by Metabolic States." *Cell Metabolism*, vol. 27, 2018, pp. 1176–1199.
+
+34. Kaufmann, T., et al. "Common Brain Disorders Are Associated with Heritable Patterns of Apparent Aging of the Brain." *Nature Neuroscience*, vol. 22, 2019, pp. 1617–1623.
+
+35. McKinney, B. C., et al. "DNA Methylation Evidence against the Accelerated Aging Hypothesis of Schizophrenia." *npj Schizophrenia*, vol. 3, 2017, article 13.
+
+36. Fröhlich, A. S., et al. "Single-Nucleus Transcriptomic Profiling of Human Orbitofrontal Cortex Reveals Convergent Effects of Aging and Psychiatric Disease." *Nature Neuroscience*, vol. 27, 2024, pp. 2021–2032.
+
+37. Ling, E., et al. "A Concerted Neuron–Astrocyte Program Declines in Ageing and Schizophrenia." *Nature*, vol. 627, 2024, pp. 604–611.
+
+38. Yang, H., et al. "Lifespan Single-Cell Transcriptomic Atlas of the Human Prefrontal Cortex." *Nature*, vol. 657, 2026, pp. 1003–1015. https://doi.org/10.1038/s41586-026-10271-7.
+
+39. Saul, D., et al. "A New Gene Set Identifies Senescent Cells and Predicts Senescence-Associated Pathways across Tissues." *Nature Communications*, vol. 13, 2022, article 4827.
+
+40. Galatro, T. F., et al. "Transcriptomic Analysis of Purified Human Cortical Microglia Reveals Age-Associated Changes." *Nature Neuroscience*, vol. 20, 2017, pp. 1162–1171.
+
+41. Ciernik, L., et al. "Robust and Efficient Annotation of Cell States through Gene Signature Scoring." *Genome Research*, vol. 36, 2026, pp. 630–644. https://doi.org/10.1101/gr.280926.125.
+
+42. Fieller, E. C. "Some Problems in Interval Estimation." *Journal of the Royal Statistical Society: Series B (Methodological)*, vol. 16, 1954, pp. 175–185.
+
+### Software documentation
+
+- [Seurat](https://satijalab.org/seurat/)
+- [speckle](https://bioconductor.org/packages/release/bioc/html/speckle.html)
+- [limma](https://bioconductor.org/packages/release/bioc/html/limma.html)
+- [DESeq2](https://bioconductor.org/packages/release/bioc/html/DESeq2.html)
+- [clusterProfiler](https://bioconductor.org/packages/release/bioc/html/clusterProfiler.html)
+- [CellChat](https://github.com/jinworks/CellChat)
+- [NeuronChat](https://github.com/Wei-BioMath/NeuronChat)
+- [SynGO](https://www.syngoportal.org/)
+- [MSigDB](https://www.gsea-msigdb.org/gsea/msigdb/)
+- [Reactome](https://reactome.org/)
+- [Gene Ontology](https://geneontology.org/)
 
