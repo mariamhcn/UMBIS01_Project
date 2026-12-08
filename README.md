@@ -17,9 +17,9 @@ This study aims to characterise shared and distinct cell-type specific molecular
 
 | Hypothesis | Biological rationale | Associated notebooks |
 |---|---|---|
-| **H1 — Functional convergence** | SCZ and BD affect shared biological functions, despite partly distinct differentially expressed genes. | Differential expression and functional enrichment |
-| **H2 — Altered intercellular communication** | Alterations in ligand, receptor and neurotransmission-associated gene expression may reshape inferred neuronal–glial signalling in both disorders. | Cell–cell communication |
-| **H3 — Transcriptomic ageing** | Disease-associated transcriptional alterations may reflect ageing-like profiles in specific neuronal and glial populations, potentially involving accelerated age-associated changes. | Transcriptomic ageing |
+| **H1 - Functional convergence** | SCZ and BD affect shared biological functions, despite partly distinct differentially expressed genes. | Differential expression and functional enrichment |
+| **H2 - Altered intercellular communication** | Alterations in ligand, receptor and neurotransmission-associated gene expression may reshape inferred neuronal–glial signalling in both disorders. | Cell–cell communication |
+| **H3 - Transcriptomic ageing** | Disease-associated transcriptional alterations may reflect ageing-like profiles in specific neuronal and glial populations, potentially involving accelerated age-associated changes. | Transcriptomic ageing |
 
 Cellular composition is first investigated to establish the biological context of subsequent molecular analyses, without restricting them to populations exhibiting significant abundance differences.
 
@@ -57,12 +57,12 @@ Each notebook provides the methodological rationale, reproducible R code, result
 
 | Notebook | Analytical approach | Scientific objective |
 |---|---|---|
-| [01 — Preprocessing](02_CODE/01_preprocessing.qmd) | Seurat, clustering, annotation assessment and pseudobulk aggregation | Establish a common analytical dataset |
-| [02 — Cellular composition](02_CODE/02_Q1_composition.qmd) | Propeller, limma and sensitivity analyses | Characterise relative cellular abundance |
-| [03 — Differential expression](02_CODE/03_Q2_differential_expression.qmd) | Donor-level pseudobulk DESeq2 | Identify shared and distinct transcriptional alterations (H1) |
-| [04 — Functional enrichment](02_CODE/04_Q3_pathway_enrichment.qmd) | ORA, GSEA, SynGO and leading-edge analysis | Investigate functional convergence and divergence (H1) |
-| [05 — Cell–cell communication](02_CODE/05_Q4_cell_communication.qmd) | CellChat, NeuronChat and subsampling sensitivity | Investigate predicted signalling alterations (H2) |
-| [06 — Transcriptomic ageing](02_CODE/06_Q5_transcriptomic_aging.qmd) | Ageing signatures, linear models and gene-level concordance | Distinguish ageing-like profiles from accelerated age-associated changes (H3) |
+| [01 - Preprocessing](02_CODE/01_preprocessing.qmd) | Seurat, clustering, annotation assessment and pseudobulk aggregation | Establish a common analytical dataset |
+| [02 - Cellular composition](02_CODE/02_Q1_composition.qmd) | Propeller, limma and sensitivity analyses | Characterise relative cellular abundance |
+| [03 - Differential expression](02_CODE/03_Q2_differential_expression.qmd) | Donor-level pseudobulk DESeq2 | Identify shared and distinct transcriptional alterations (H1) |
+| [04 - Functional enrichment](02_CODE/04_Q3_pathway_enrichment.qmd) | ORA, GSEA, SynGO and leading-edge analysis | Investigate functional convergence and divergence (H1) |
+| [05 - Cell–cell communication](02_CODE/05_Q4_cell_communication.qmd) | CellChat, NeuronChat and subsampling sensitivity | Investigate predicted signalling alterations (H2) |
+| [06 - Transcriptomic ageing](02_CODE/06_Q5_transcriptomic_aging.qmd) | Ageing signatures, linear models and gene-level concordance | Distinguish ageing-like profiles from accelerated age-associated changes (H3) |
 
 Rendered HTML notebooks can be downloaded and opened locally for easier navigation.
 
