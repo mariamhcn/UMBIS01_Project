@@ -279,18 +279,18 @@ Key generated inputs and dependencies:
 
 | File (relative to project root) | Producer → consumer |
 |---|---|
-| `01_DATA/processed/donor_classification.rds` | Preprocessing → Q1 |
-| `01_DATA/processed/nuclei_donor_x_subclass.csv` | Preprocessing → Q1 |
-| `01_DATA/processed/pseudobulk_HBCC_224donors.rds` | Preprocessing → Q2, Q5 |
-| `01_DATA/processed/seurat_object_HBCC_224donors.rds` | Preprocessing → Q4 |
-| `01_DATA/processed/de_results_all.csv` | Q2 → Q3, Q5 |
-| `03_RESULTS/Q4_cell_communication/CellChat_{Control,SCZ,BD}.rds` | Q4, CellChat inference → downstream Q4 analyses |
-| `03_RESULTS/Q4_cell_communication/NeuronChat_{Control,SCZ,BD}.rds` | Q4, NeuronChat inference → downstream Q4 analyses |
-| `03_RESULTS/Q4_cell_communication/Q4_NeuronChat_subsampling.rds` | Q4, nine NeuronChat sensitivity inferences → sensitivity table and figure |
-| `03_RESULTS/Q4_cell_communication/Q4_NeuronChat_subsampling.csv` | Q4, exported relative sensitivity results |
-| `04_FIGURES/Q4_cell_communication/Q4_F06_NeuronChat_sensitivity.png` | Q4, sensitivity figure |
+| `01_DATA/processed/donor_classification.rds` | Preprocessing → Notebook 01 |
+| `01_DATA/processed/nuclei_donor_x_subclass.csv` | Preprocessing → Notebook 01 |
+| `01_DATA/processed/pseudobulk_HBCC_224donors.rds` | Preprocessing → Notebook 02, 05 |
+| `01_DATA/processed/seurat_object_HBCC_224donors.rds` | Preprocessing → Notebook 04 |
+| `01_DATA/processed/de_results_all.csv` | Notebook 02 → Notebook 3, 5 |
+| `03_RESULTS/Q4_cell_communication/CellChat_{Control,SCZ,BD}.rds` | Notebook 04, CellChat inference → downstream analyses |
+| `03_RESULTS/Q4_cell_communication/NeuronChat_{Control,SCZ,BD}.rds` | Notebook 04, NeuronChat inference → downstream analyses |
+| `03_RESULTS/Q4_cell_communication/Q4_NeuronChat_subsampling.rds` | Notebook 04, nine NeuronChat sensitivity inferences → sensitivity table and figure |
+| `03_RESULTS/Q4_cell_communication/Q4_NeuronChat_subsampling.csv` | Notebook 04, exported relative sensitivity results |
+| `04_FIGURES/Q4_cell_communication/Q4_F06_NeuronChat_sensitivity.png` | Notebook 04, sensitivity figure |
 
-Q2 retains the full gene-level statistics (including non-significant results) for downstream ranking and comparison. Its full mode validates a new calculation against the canonical export when that export already exists; intentional changes to the analysis require explicit regeneration of dependent results.
+Notebook 02 retains the full gene-level statistics (including non-significant results) for downstream ranking and comparison. Its full mode validates a new calculation against the canonical export when that export already exists; intentional changes to the analysis require explicit regeneration of dependent results.
 
 ### Faster rendering of existing analyses
 
