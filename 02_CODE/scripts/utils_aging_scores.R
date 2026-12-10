@@ -2,8 +2,8 @@
 #
 # Contents (all the functions of Q5 are in this file):
 #  PART 1 – CALCULATIONS: input, scores, age-disease concordance (Part B), disease models
-#  PART 2 – FIGURES of Q5 (F03, F04 and the reasoning diagram); the common style (theme, colours, saving) is in
-#           utils_figures.R
+#  PART 2 – FIGURES of Q5 (F02, F03 and the reasoning diagram); the common style (theme, colours, saving) is in
+#           utils_figures.R. Long figure code (F02, F03) is here; short figures (F01, F04) are drawn in the notebook.
 
 library(Seurat)
 library(Matrix)
@@ -384,26 +384,43 @@ plot_composite_boxplots <- function(model_data, models, cell_order, cols, compos
 # Heatmap with the same layout as Figure F01 (cell types grouped by family, a bracket naming each family), restricted
 # to the cell types with a composite score and to the scores kept in it (validated in controls). One panel per
 # comparison with controls (SCZ, BD); colour = shift towards an older profile, stars = adjusted p of that score.
+# Readable names of the ageing signatures, used on the x axis of Q5-F03
+signature_labels <- c(
+  Inflammatory_Response = "Inflammatory response",
+  Lifespan_AgingDown    = "Lifespan ageing (down)",
+  Lifespan_AgingUp      = "Lifespan ageing (up)",
+  Microglia_AgingDown   = "Microglial ageing (down)",
+  Microglia_AgingUp     = "Microglial ageing (up)",
+  Myelination           = "Myelination",
+  OxPhos                = "Oxidative phosphorylation",
+  SenMayo               = "Senescence (SenMayo)",
+  TNFa_NFkB             = "TNF\u03b1\u2013NF-\u03baB signalling"
+)
+
 plot_score_shifts <- function(models, composite = "Composite_ageing_score", alpha = 0.05) {
-  stars <- function(p) ifelse(p < 1e-3, "***", ifelse(p < 0.01, "**", ifelse(p < alpha, "*", "")))
+  stars <- function(p) ifelse(is.na(p), "", ifelse(p < 1e-3, "***", ifelse(p < 0.01, "**", ifelse(p < alpha, "*", ""))))
   d <- models |>
     filter(signature != composite, model == "offset", comparison %in% c("SCZ", "BD"), validated)
   lev <- rev(order_cell_types(d$cell_type))
   d <- d |>
     mutate(cell_type = factor(cell_type, levels = lev), signature = factor(signature),
                   comparison = factor(as.character(comparison), levels = c("SCZ", "BD"),
-                                      labels = c("SCZ vs controls", "BD vs controls")))
+                                      labels = c("SCZ vs controls", "BD vs controls"))) |>
+    # one tile for every cell type x signature, so that the grid is complete (grey = not a validated score)
+    tidyr::complete(cell_type, signature, comparison)
   fam <- data.frame(y = seq_along(lev), family = cell_family(lev)) |>
     group_by(family) |>
     summarise(ymin = min(y) - 0.4, ymax = max(y) + 0.4, ymid = mean(y), .groups = "drop") |>
     mutate(label = sub(" ", "\n", family))
   lim <- max(abs(d$aging_shift), na.rm = TRUE)
   heat <- ggplot(d, aes(signature, cell_type, fill = aging_shift)) +
-    geom_tile(colour = "white") +
+    geom_tile(colour = "white", linewidth = 0.8) +
     geom_text(aes(label = stars(p_adj)), size = 5, vjust = 0.75) +
     facet_wrap(~ comparison) +
     scale_fill_gradient2(low = "#5e3c99", mid = "white", high = "#e66101", midpoint = 0,
-                                  limits = c(-lim, lim), name = "Shift towards\nolder profile\n(control SD)") +
+                                  limits = c(-lim, lim), breaks = seq(-1, 1, by = 0.25), na.value = "grey88",
+                                  name = "Shift towards\nolder profile\n(control SD)") +
+    scale_x_discrete(labels = signature_labels) +
     scale_y_discrete(drop = FALSE) +
     labs(x = "Signature", y = NULL,
                   title = "The older-looking profile is carried by the lifespan and microglial ageing genes",
@@ -411,7 +428,8 @@ plot_score_shifts <- function(models, composite = "Composite_ageing_score", alph
                   caption = "Orange: older-looking than controls of the same age. Grey: not a validated ageing score in that cell type. No score differs between SCZ and BD (direct test).") +
     theme_project() +
     theme(axis.text.x = element_text(angle = 30, hjust = 1), panel.grid = element_blank(),
-                   legend.position = "right", panel.background = element_rect(fill = "grey90"),
+                   legend.position = "right", panel.background = element_rect(fill = "white"),
+                   legend.key.height = unit(1.2, "cm"),
                    strip.background = element_blank(),
                    strip.text = element_text(face = "bold", size = 12))
   # brackets naming the families, drawn in a narrow plot on the left with the same vertical scale
