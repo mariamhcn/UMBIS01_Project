@@ -329,115 +329,124 @@ Detailed individual contributions to analysis design, implementation, biological
 
 ## 10. References and resources
 
+References are numbered in order of first appearance and formatted
+according to the MLA Handbook (9th edition), adapted to a numerical
+citation system.
+
 ### Scientific background
 
-1. Gandal, M. J., et al. "Shared Molecular Neuropathology across Major Psychiatric Disorders Parallels Polygenic Overlap." *Science*, vol. 359, 2018, pp. 693–697. https://doi.org/10.1126/science.aad6469.
+1. Gandal, Michael J., et al. "Shared Molecular Neuropathology across Major Psychiatric Disorders Parallels Polygenic Overlap." *Science*, vol. 359, no. 6376, 2018, pp. 693–697. https://doi.org/10.1126/science.aad6469.
 
-2. Ruzicka, W. B., et al. "Single-Cell Multi-Cohort Dissection of the Schizophrenia Transcriptome." *Science*, vol. 384, 2024, article eadg5136. https://doi.org/10.1126/science.adg5136.
+2. Ruzicka, W. Brad, et al. "Single-Cell Multi-Cohort Dissection of the Schizophrenia Transcriptome." *Science*, vol. 384, no. 6698, 2024, article eadg5136. https://doi.org/10.1126/science.adg5136.
 
-3. Trubetskoy, V., et al. "Mapping Genomic Loci Implicates Genes and Synaptic Biology in Schizophrenia." *Nature*, vol. 604, 2022, pp. 502–508.
+3. Trubetskoy, Vassily, et al. "Mapping Genomic Loci Implicates Genes and Synaptic Biology in Schizophrenia." *Nature*, vol. 604, 2022, pp. 502–508. https://doi.org/10.1038/s41586-022-04434-5.
 
-4. Mullins, N., et al. "Genome-Wide Association Study of More than 40,000 Bipolar Disorder Cases Provides New Insights into the Underlying Biology." *Nature Genetics*, vol. 53, 2021, pp. 817–829.
+4. Mullins, Niamh, et al. "Genome-Wide Association Study of More than 40,000 Bipolar Disorder Cases Provides New Insights into the Underlying Biology." *Nature Genetics*, vol. 53, 2021, pp. 817–829. https://doi.org/10.1038/s41588-021-00857-4.
 
 ### Dataset and preprocessing
 
-5. Fullard, J. F., et al. "Population-Scale Cross-Disorder Atlas of the Human Prefrontal Cortex at Single-Cell Resolution." *Scientific Data*, vol. 12, 2025, article 954. https://doi.org/10.1038/s41597-025-04687-5.
+5. Fullard, John F., et al. "Population-Scale Cross-Disorder Atlas of the Human Prefrontal Cortex at Single-Cell Resolution." *Scientific Data*, vol. 12, 2025, article 954. https://doi.org/10.1038/s41597-025-04687-5.
 
 6. Lee, D., et al. "Single-Cell Atlas of Transcriptomic Vulnerability across Brain Disorders." *Nature*, vol. 657, 2026, pp. 988–1002. https://doi.org/10.1038/s41586-025-09573-z.
 
-7. Hao, Y., et al. "Dictionary Learning for Integrative, Multimodal and Scalable Single-Cell Analysis." *Nature Biotechnology*, vol. 42, 2024, pp. 293–304.
+7. Hao, Yuhan, et al. "Dictionary Learning for Integrative, Multimodal and Scalable Single-Cell Analysis." *Nature Biotechnology*, vol. 42, 2024, pp. 293–304. https://doi.org/10.1038/s41587-023-01767-y.
 
-8. Ma, S., et al. "Molecular and Cellular Evolution of the Primate Dorsolateral Prefrontal Cortex." *Science*, vol. 377, 2022, article eabo7257.
+8. Ma, Shaojie, et al. "Molecular and Cellular Evolution of the Primate Dorsolateral Prefrontal Cortex." *Science*, vol. 377, no. 6608, 2022, article eabo7257. https://doi.org/10.1126/science.abo7257.
 
-9. Blondel, V. D., et al. "Fast Unfolding of Communities in Large Networks." *Journal of Statistical Mechanics: Theory and Experiment*, 2008, article P10008.
+9. Blondel, Vincent D., et al. "Fast Unfolding of Communities in Large Networks." *Journal of Statistical Mechanics: Theory and Experiment*, vol. 2008, no. 10, 2008, article P10008. https://doi.org/10.1088/1742-5468/2008/10/P10008.
 
-10. Hubert, L., and P. Arabie. "Comparing Partitions." *Journal of Classification*, vol. 2, 1985, pp. 193–218.
+10. Hubert, Lawrence, and Phipps Arabie. "Comparing Partitions." *Journal of Classification*, vol. 2, 1985, pp. 193–218. https://doi.org/10.1007/BF01908075.
 
 ### Cellular composition
 
-11. Phipson, B., et al. "Propeller: Testing for Differences in Cell Type Proportions in Single Cell Data." *Bioinformatics*, vol. 38, 2022, pp. 4720–4726.
+11. Phipson, Belinda, et al. "Propeller: Testing for Differences in Cell Type Proportions in Single Cell Data." *Bioinformatics*, vol. 38, no. 20, 2022, pp. 4720–4726. https://doi.org/10.1093/bioinformatics/btac582.
 
-12. Ritchie, M. E., et al. "Limma Powers Differential Expression Analyses for RNA-Sequencing and Microarray Studies." *Nucleic Acids Research*, vol. 43, 2015, article e47.
+12. Ritchie, Matthew E., et al. "Limma Powers Differential Expression Analyses for RNA-Sequencing and Microarray Studies." *Nucleic Acids Research*, vol. 43, no. 7, 2015, article e47. https://doi.org/10.1093/nar/gkv007.
 
 ### Differential expression
 
-13. Squair, J. W., et al. "Confronting False Discoveries in Single-Cell Differential Expression." *Nature Communications*, vol. 12, 2021, article 5692. https://doi.org/10.1038/s41467-021-25960-2.
+13. Squair, Jordan W., et al. "Confronting False Discoveries in Single-Cell Differential Expression." *Nature Communications*, vol. 12, 2021, article 5692. https://doi.org/10.1038/s41467-021-25960-2.
 
-14. Love, M. I., et al. "Moderated Estimation of Fold Change and Dispersion for RNA-Seq Data with DESeq2." *Genome Biology*, vol. 15, 2014, article 550. https://doi.org/10.1186/s13059-014-0550-8.
+14. Love, Michael I., et al. "Moderated Estimation of Fold Change and Dispersion for RNA-Seq Data with DESeq2." *Genome Biology*, vol. 15, 2014, article 550. https://doi.org/10.1186/s13059-014-0550-8.
 
-15. Benjamini, Y., and Y. Hochberg. "Controlling the False Discovery Rate: A Practical and Powerful Approach to Multiple Testing." *Journal of the Royal Statistical Society: Series B (Methodological)*, vol. 57, 1995, pp. 289–300.
+15. Benjamini, Yoav, and Yosef Hochberg. "Controlling the False Discovery Rate: A Practical and Powerful Approach to Multiple Testing." *Journal of the Royal Statistical Society: Series B (Methodological)*, vol. 57, no. 1, 1995, pp. 289–300. https://doi.org/10.1111/j.2517-6161.1995.tb02031.x.
 
-16. National Center for Biotechnology Information. *NCBI Gene*. Gene annotation records: [PELI2](https://www.ncbi.nlm.nih.gov/gene/57161), [SLC26A11](https://www.ncbi.nlm.nih.gov/gene/284129), [BCYRN1](https://www.ncbi.nlm.nih.gov/gene/618), [PRDX6](https://www.ncbi.nlm.nih.gov/gene/9588), and [IGF2BP1](https://www.ncbi.nlm.nih.gov/gene/10642).
+16. National Center for Biotechnology Information. *NCBI Gene*. National Library of Medicine, https://www.ncbi.nlm.nih.gov/gene/.
+    - "PELI2: Pellino E3 Ubiquitin Protein Ligase Family Member 2 (Homo sapiens)." *NCBI Gene*, https://www.ncbi.nlm.nih.gov/gene/57161.
+    - "SLC26A11: Solute Carrier Family 26 Member 11 (Homo sapiens)." *NCBI Gene*, https://www.ncbi.nlm.nih.gov/gene/284129.
+    - "BCYRN1: Brain Cytoplasmic RNA 1 (Homo sapiens)." *NCBI Gene*, https://www.ncbi.nlm.nih.gov/gene/618.
+    - "PRDX6: Peroxiredoxin 6 (Homo sapiens)." *NCBI Gene*, https://www.ncbi.nlm.nih.gov/gene/9588.
+    - "IGF2BP1: Insulin-Like Growth Factor 2 MRNA Binding Protein 1 (Homo sapiens)." *NCBI Gene*, https://www.ncbi.nlm.nih.gov/gene/10642.
 
-17. Human Protein Atlas. "MYL10." *The Human Protein Atlas*. https://www.proteinatlas.org/ENSG00000106436-MYL10/summary/gene.
+17. "MYL10." *The Human Protein Atlas*, https://www.proteinatlas.org/ENSG00000106436-MYL10/summary/gene.
 
 ### Functional enrichment
 
-18. Harvard Chan Bioinformatics Core. "Functional Analysis of Pseudobulk DE." *Pseudobulk Differential Expression Analysis for Single-Cell RNA-Seq*. https://hbctraining.github.io/Pseudobulk-for-scRNAseq-Quarto/lessons/10_functional_analysis_pseudobulk.html.
+18. Harvard Chan Bioinformatics Core. "Functional Analysis of Pseudobulk DE." *Pseudobulk Differential Expression Analysis for Single-Cell RNA-Seq*, https://hbctraining.github.io/Pseudobulk-for-scRNAseq-Quarto/lessons/10_functional_analysis_pseudobulk.html.
 
-19. Wu, T., et al. "clusterProfiler 4.0: A Universal Enrichment Tool for Interpreting Omics Data." *The Innovation*, vol. 2, 2021, article 100141.
+19. Wu, Tianzhi, et al. "clusterProfiler 4.0: A Universal Enrichment Tool for Interpreting Omics Data." *The Innovation*, vol. 2, no. 3, 2021, article 100141. https://doi.org/10.1016/j.xinn.2021.100141.
 
-20. Subramanian, A., et al. "Gene Set Enrichment Analysis: A Knowledge-Based Approach for Interpreting Genome-Wide Expression Profiles." *Proceedings of the National Academy of Sciences*, vol. 102, 2005, pp. 15545–15550.
+20. Subramanian, Aravind, et al. "Gene Set Enrichment Analysis: A Knowledge-Based Approach for Interpreting Genome-Wide Expression Profiles." *Proceedings of the National Academy of Sciences*, vol. 102, no. 43, 2005, pp. 15545–15550. https://doi.org/10.1073/pnas.0506580102.
 
-21. Zhou, Y., et al. "Metascape Provides a Biologist-Oriented Resource for the Analysis of Systems-Level Datasets." *Nature Communications*, vol. 10, 2019, article 1523.
+21. Zhou, Yingyao, et al. "Metascape Provides a Biologist-Oriented Resource for the Analysis of Systems-Level Datasets." *Nature Communications*, vol. 10, 2019, article 1523. https://doi.org/10.1038/s41467-019-09234-6.
 
-22. Liberzon, A., et al. "The Molecular Signatures Database Hallmark Gene Set Collection." *Cell Systems*, vol. 1, 2015, pp. 417–425.
+22. Liberzon, Arthur, et al. "The Molecular Signatures Database Hallmark Gene Set Collection." *Cell Systems*, vol. 1, no. 6, 2015, pp. 417–425. https://doi.org/10.1016/j.cels.2015.12.004.
 
-23. The Gene Ontology Consortium. "The Gene Ontology Knowledgebase in 2023." *Genetics*, vol. 224, 2023, article iyad031.
+23. The Gene Ontology Consortium. "The Gene Ontology Knowledgebase in 2023." *Genetics*, vol. 224, no. 1, 2023, article iyad031. https://doi.org/10.1093/genetics/iyad031.
 
-24. Koopmans, F., et al. "SynGO: An Evidence-Based, Expert-Curated Knowledge Base for the Synapse." *Neuron*, vol. 103, 2019, pp. 217–234.
+24. Koopmans, Frank, et al. "SynGO: An Evidence-Based, Expert-Curated Knowledge Base for the Synapse." *Neuron*, vol. 103, no. 2, 2019, pp. 217–234.e4. https://doi.org/10.1016/j.neuron.2019.05.002.
 
 ### Cell–cell communication
 
-25. Jin, S., et al. "Inference and Analysis of Cell-Cell Communication Using CellChat." *Nature Communications*, vol. 12, 2021, article 1088. https://doi.org/10.1038/s41467-021-21246-9.
+25. Jin, Shicheng, et al. "Inference and Analysis of Cell-Cell Communication Using CellChat." *Nature Communications*, vol. 12, 2021, article 1088. https://doi.org/10.1038/s41467-021-21246-9.
 
-26. Jin, S., et al. "CellChat for Systematic Analysis of Cell–Cell Communication from Single-Cell Transcriptomics." *Nature Protocols*, vol. 20, 2025, pp. 180–219. https://doi.org/10.1038/s41596-024-01045-4.
+26. Jin, Shicheng, et al. "CellChat for Systematic Analysis of Cell–Cell Communication from Single-Cell Transcriptomics." *Nature Protocols*, vol. 20, 2025, pp. 180–219. https://doi.org/10.1038/s41596-024-01045-4.
 
-27. Zhao, W., et al. "Inferring Neuron-Neuron Communications from Single-Cell Transcriptomics through NeuronChat." *Nature Communications*, vol. 14, 2023, article 1128. https://doi.org/10.1038/s41467-023-36800-w.
+27. Zhao, Wenliang, et al. "Inferring Neuron-Neuron Communications from Single-Cell Transcriptomics through NeuronChat." *Nature Communications*, vol. 14, 2023, article 1128. https://doi.org/10.1038/s41467-023-36800-w.
 
 28. Chofflet, N., et al. "Alpha-Neurexins in Health and Disease." *Frontiers in Molecular Neuroscience*, vol. 18, 2025, article 1716782. https://doi.org/10.3389/fnmol.2025.1716782.
 
 29. Kim, S., et al. "Synaptic and Non-Synaptic Functions of PTPRD: A Receptor Tyrosine Phosphatase at the Crossroads of Neural Circuitry and Metabolism." *Journal of Neurochemistry*, vol. 169, 2025, article e70292. https://doi.org/10.1111/jnc.70292.
 
-30. Okuda, T., et al. "Alterations in Inhibitory Neuron Subtype-Selective Transcripts in the Prefrontal Cortex: Comparisons across Schizophrenia and Mood Disorders." *Psychological Medicine*, vol. 54, 2024, pp. 3896–3905. https://doi.org/10.1017/S0033291724002344.
+30. Okuda, Takeshi, et al. "Alterations in Inhibitory Neuron Subtype-Selective Transcripts in the Prefrontal Cortex: Comparisons across Schizophrenia and Mood Disorders." *Psychological Medicine*, vol. 54, 2024, pp. 3896–3905. https://doi.org/10.1017/S0033291724002344.
 
 31. Kiss, D., et al. "Cortical GABAergic Neuron Dysregulation in Schizophrenia Is Age Dependent." *Biological Psychiatry: Global Open Science*, vol. 6, 2026, article 100606. https://doi.org/10.1016/j.bpsgos.2025.100606.
 
 ### Transcriptomic ageing and gene signature analysis
 
-32. López-Otín, C., et al. "Hallmarks of Aging: An Expanding Universe." *Cell*, vol. 186, 2023, pp. 243–278.
+32. López-Otín, Carlos, et al. "Hallmarks of Aging: An Expanding Universe." *Cell*, vol. 186, no. 2, 2023, pp. 243–278. https://doi.org/10.1016/j.cell.2022.11.001.
 
-33. Mattson, M. P., and T. V. Arumugam. "Hallmarks of Brain Aging: Adaptive and Pathological Modification by Metabolic States." *Cell Metabolism*, vol. 27, 2018, pp. 1176–1199.
+33. Mattson, Mark P., and Thiruma V. Arumugam. "Hallmarks of Brain Aging: Adaptive and Pathological Modification by Metabolic States." *Cell Metabolism*, vol. 27, no. 6, 2018, pp. 1176–1199. https://doi.org/10.1016/j.cmet.2018.05.011.
 
-34. Kaufmann, T., et al. "Common Brain Disorders Are Associated with Heritable Patterns of Apparent Aging of the Brain." *Nature Neuroscience*, vol. 22, 2019, pp. 1617–1623.
+34. Kaufmann, Tobias, et al. "Common Brain Disorders Are Associated with Heritable Patterns of Apparent Aging of the Brain." *Nature Neuroscience*, vol. 22, 2019, pp. 1617–1623. https://doi.org/10.1038/s41593-019-0471-7.
 
-35. McKinney, B. C., et al. "DNA Methylation Evidence against the Accelerated Aging Hypothesis of Schizophrenia." *npj Schizophrenia*, vol. 3, 2017, article 13.
+35. McKinney, Breno C., et al. "DNA Methylation Evidence against the Accelerated Aging Hypothesis of Schizophrenia." *npj Schizophrenia*, vol. 3, 2017, article 13. https://doi.org/10.1038/s41537-017-0026-4.
 
-36. Fröhlich, A. S., et al. "Single-Nucleus Transcriptomic Profiling of Human Orbitofrontal Cortex Reveals Convergent Effects of Aging and Psychiatric Disease." *Nature Neuroscience*, vol. 27, 2024, pp. 2021–2032.
+36. Fröhlich, Anna S., et al. "Single-Nucleus Transcriptomic Profiling of Human Orbitofrontal Cortex Reveals Convergent Effects of Aging and Psychiatric Disease." *Nature Neuroscience*, vol. 27, 2024, pp. 2021–2032. https://doi.org/10.1038/s41593-024-01742-z.
 
-37. Ling, E., et al. "A Concerted Neuron–Astrocyte Program Declines in Ageing and Schizophrenia." *Nature*, vol. 627, 2024, pp. 604–611.
+37. Ling, Emi, et al. "A Concerted Neuron–Astrocyte Program Declines in Ageing and Schizophrenia." *Nature*, vol. 627, 2024, pp. 604–611. https://doi.org/10.1038/s41586-024-07109-5.
 
 38. Yang, H., et al. "Lifespan Single-Cell Transcriptomic Atlas of the Human Prefrontal Cortex." *Nature*, vol. 657, 2026, pp. 1003–1015. https://doi.org/10.1038/s41586-026-10271-7.
 
-39. Saul, D., et al. "A New Gene Set Identifies Senescent Cells and Predicts Senescence-Associated Pathways across Tissues." *Nature Communications*, vol. 13, 2022, article 4827.
+39. Saul, Dominik, et al. "A New Gene Set Identifies Senescent Cells and Predicts Senescence-Associated Pathways across Tissues." *Nature Communications*, vol. 13, 2022, article 4827. https://doi.org/10.1038/s41467-022-32552-1.
 
-40. Galatro, T. F., et al. "Transcriptomic Analysis of Purified Human Cortical Microglia Reveals Age-Associated Changes." *Nature Neuroscience*, vol. 20, 2017, pp. 1162–1171.
+40. Galatro, Thais F., et al. "Transcriptomic Analysis of Purified Human Cortical Microglia Reveals Age-Associated Changes." *Nature Neuroscience*, vol. 20, 2017, pp. 1162–1171. https://doi.org/10.1038/nn.4597.
 
-41. Ciernik, L., et al. "Robust and Efficient Annotation of Cell States through Gene Signature Scoring." *Genome Research*, vol. 36, 2026, pp. 630–644. https://doi.org/10.1101/gr.280926.125.
+41. Ciernik, Laure, et al. "Robust and Efficient Annotation of Cell States through Gene Signature Scoring." *Genome Research*, vol. 36, 2026, pp. 630–644. https://doi.org/10.1101/gr.280926.125.
 
-42. Fieller, E. C. "Some Problems in Interval Estimation." *Journal of the Royal Statistical Society: Series B (Methodological)*, vol. 16, 1954, pp. 175–185.
+42. Fieller, Edgar C. "Some Problems in Interval Estimation." *Journal of the Royal Statistical Society: Series B (Methodological)*, vol. 16, no. 2, 1954, pp. 175–185. https://doi.org/10.1111/j.2517-6161.1954.tb00159.x.
 
-### Software documentation
+### Software documentation and online resources
 
-- [Seurat](https://satijalab.org/seurat/)
-- [speckle](https://bioconductor.org/packages/release/bioc/html/speckle.html)
-- [limma](https://bioconductor.org/packages/release/bioc/html/limma.html)
-- [DESeq2](https://bioconductor.org/packages/release/bioc/html/DESeq2.html)
-- [clusterProfiler](https://bioconductor.org/packages/release/bioc/html/clusterProfiler.html)
-- [CellChat](https://github.com/jinworks/CellChat)
-- [NeuronChat](https://github.com/Wei-BioMath/NeuronChat)
-- [SynGO](https://www.syngoportal.org/)
-- [MSigDB](https://www.gsea-msigdb.org/gsea/msigdb/)
-- [Reactome](https://reactome.org/)
-- [Gene Ontology](https://geneontology.org/)
-
+- "Seurat." *Satija Lab*, https://satijalab.org/seurat/.
+- "speckle." *Bioconductor*, https://bioconductor.org/packages/release/bioc/html/speckle.html.
+- "limma." *Bioconductor*, https://bioconductor.org/packages/release/bioc/html/limma.html.
+- "DESeq2." *Bioconductor*, https://bioconductor.org/packages/release/bioc/html/DESeq2.html.
+- "clusterProfiler." *Bioconductor*, https://bioconductor.org/packages/release/bioc/html/clusterProfiler.html.
+- "CellChat." *GitHub*, https://github.com/jinworks/CellChat.
+- "NeuronChat." *GitHub*, https://github.com/Wei-BioMath/NeuronChat.
+- "SynGO." *SynGO*, https://www.syngoportal.org/.
+- "Molecular Signatures Database (MSigDB)." *Gene Set Enrichment Analysis*, https://www.gsea-msigdb.org/gsea/msigdb/.
+- "Reactome." *Reactome Pathway Database*, https://reactome.org/.
+- "Gene Ontology." *Gene Ontology Consortium*, https://geneontology.org/.
+- "PsychAD." *CZ CELLxGENE Discover*, https://cellxgene.cziscience.com/collections/84ce6837-548d-4a1f-919f-0bc0d9a3952f.
