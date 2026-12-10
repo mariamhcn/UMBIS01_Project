@@ -484,15 +484,18 @@ fam <- data.frame(y = seq_along(lev), family = cell_family(lev)) |>
 bx <- -1.55   # x position of the brackets, left of the cell-type names
 p_F01 <- validation |>
   mutate(cell_type = factor(cell_type, levels = lev)) |>
+  complete(cell_type, signature) |>                     # one tile per cell type x signature: complete grid
   ggplot(aes(signature, cell_type, fill = rho)) +
-  geom_tile(colour = "white") +
-  geom_text(aes(label = ifelse(p_adj < alpha, "*", "")), size = 6, vjust = 0.75) +
+  geom_tile(colour = "white", linewidth = 0.8) +
+  geom_text(aes(label = ifelse(!is.na(p_adj) & p_adj < alpha, "*", "")), size = 6, vjust = 0.75) +
   annotate("segment", x = bx, xend = bx, y = fam$ymin, yend = fam$ymax, linewidth = 0.5) +
   annotate("segment", x = bx, xend = bx + 0.12, y = fam$ymin, yend = fam$ymin, linewidth = 0.5) +
   annotate("segment", x = bx, xend = bx + 0.12, y = fam$ymax, yend = fam$ymax, linewidth = 0.5) +
   annotate("text", x = bx - 0.12, y = fam$ymid, label = fam$label, hjust = 1, size = 3.8, fontface = "bold",
            lineheight = 0.9) +
-  scale_fill_shift(1, "Spearman rho\n(score vs age)") +
+  scale_fill_gradient2(low = "#5e3c99", mid = "white", high = "#e66101", midpoint = 0, limits = c(-1, 1),
+                       breaks = seq(-1, 1, by = 0.25), na.value = "grey88", name = "Spearman rho\n(score vs age)") +
+  scale_x_discrete(labels = signature_labels) +        # readable names, defined in utils_aging_scores.R
   coord_cartesian(clip = "off", xlim = c(1, n_distinct(validation$signature))) +
   labs(x = "Signature", y = NULL,
        title = "Correlation of each ageing score with age in controls",
@@ -500,7 +503,8 @@ p_F01 <- validation |>
        caption = "Orange: the score rises with age; purple: it decreases with age.") +
   theme_project() +
   theme(axis.text.x = element_text(angle = 30, hjust = 1), panel.grid = element_blank(), legend.position = "right",
-        panel.background = element_rect(fill = "grey90"), plot.margin = margin(5.5, 5.5, 5.5, 95))
+        legend.key.height = unit(1.2, "cm"),
+        panel.background = element_rect(fill = "white"), plot.margin = margin(5.5, 5.5, 5.5, 95))
 p_F01
 save_figure(p_F01, "Q5_F01_validation_controls", fig_dir, width = 10, height = 8)
 ```
@@ -974,7 +978,7 @@ excitatory neurons (EN_L2_3_IT, EN_L3_5_IT_2, EN_L3_5_IT_3), in IN_VIP and IN_SS
 patients look older than controls of the same age (Part A), and the disease moves all genes in the same direction as
 age (Part B). In IN_ADARB2, IN_LAMP5_RELN, OPC and oligodendrocytes, the composite score is shifted but the all-gene
 correlation does not reach significance. The profile is carried by the genes that change with age in the healthy brain,
-not by inflammation or senescence, and it is the same at every age: patients do not age faster. It is a resemblance
+not by inflammation or senescence, and the gap is similar at every age: no faster age-related change was detected in patients. It is a resemblance
 between donors, not a proof of ageing; treatments, ancestry and the cause of death cannot be excluded.
 
 **Is H3 supported?** Partly. Patients do have an ageing-like profile, shared by the two disorders, as H3 predicts. But
