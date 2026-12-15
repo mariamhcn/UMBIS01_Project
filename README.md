@@ -97,8 +97,8 @@ flowchart TD
 
 Donor-level proportion tests with adjustment for age, sex and ancestry revealed few detectable composition differences [11-12].
 
-- Microglia had a lower relative proportion in SCZ (FDR = 0.020) and BD (FDR = 0.037), with stronger sensitivity-analysis support in SCZ.
-- Oligodendrocytes had a lower relative proportion in BD (FDR = 0.037), but this result was sensitive to ancestry and dissection-related considerations.
+- Microglia had a lower relative proportion in SCZ (FDR = 0.020) and BD (FDR = 0.037), with stronger sensitivity-analysis support in SCZ,
+- Oligodendrocytes had a lower relative proportion in BD (FDR = 0.037), but this result was sensitive to ancestry and dissection-related considerations,
 - No significant direct SCZ–BD composition difference was detected. The predicted increase in deep-layer excitatory neuron proportions was not reproduced in HBCC.
 
 These are relative abundance differences, not evidence of absolute cell loss.
